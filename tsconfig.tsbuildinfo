@@ -1,0 +1,1 @@
+{"root":["./src/main.tsx","./src/auth/permissions.ts","./src/config/env.ts","./src/data/mock.ts","./src/data/types.ts","./src/services/claims.ts","./src/services/http.ts","./src/services/scope.ts","./vite.config.ts"],"version":"5.9.3"}

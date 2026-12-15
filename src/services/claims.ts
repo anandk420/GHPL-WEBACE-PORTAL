@@ -3,6 +3,7 @@ import { CLAIMS, HEADS, MEMBERS } from '../data/mock';
 import type { Claim, ClaimStatus, Member, Policy } from '../data/types';
 import { claimsFor, pol } from './scope';
 import { call } from './http';
+import { notify } from './store';
 
 /* ---- tracker (dash.js) ---- */
 export const STEPS = ['Intimated', 'Documents checked', 'Approved', 'Payment'];
@@ -79,3 +80,19 @@ export const misRecs = (role: string) => claimsFor(role).map(c => {
   };
 });
 export type MisRec = ReturnType<typeof misRecs>[number];
+
+/* ---- intimation (screens2.js SUB.intimate) ---- */
+export const createClaim = (f: { pol: string; mem: string; hosp: string; ty: string; doa: string; amt: number; dx: string }) =>
+  call(1000, () => {
+    const m = MEMBERS.find(x => x.cardId === f.mem)!;
+    const self = MEMBERS.find(x => x.familyId === m.familyId && x.relationship === 'SELF') || m;
+    const p = pol(f.pol)!;
+    const ccn = String(2869000 + CLAIMS.length);
+    CLAIMS.unshift({
+      ccn, ccno: '14040' + ccn, claimType: f.ty, disease: f.dx, patientName: m.insuredName, patientCardId: m.cardId, selfName: self.insuredName, selfCardId: self.cardId,
+      relation: m.relationship, createdDate: '2026-12-10', hospitalName: f.hosp, hosCityName: 'HYDERABAD', hospFrom: f.doa, hospTo: f.doa, stateDesc: 'Claim Received',
+      policyNo: p.no, policyHolderName: p.holder, claimReqAmt: f.amt, authAmt: 0, pid: +f.pol, statusId: 'Claim Received',
+    });
+    notify();
+    return ccn;
+  });

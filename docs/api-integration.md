@@ -107,7 +107,7 @@ Screen: **Policy details** in the agent's sidebar (route `/policies`), when sign
 ### Files
 - `src/services/agentPolicies.ts` (new): `AgentPolicyRecord` type, `getAgentPolicies(agentCode, { force })`, the per-agent cache and `clearAgentPolicyCache()`, `policyFlagStatus`, `recordKeys`, `matchesSearch`.
 - `src/features/policies/agentPolicy/AgentPolicyDetails.tsx` (new): page, record selector with local search, loading, empty and error states.
-- `src/features/policies/agentPolicy/sections.tsx` (new): hero summary, Policy overview, Insured member, Premium and coverage, Insurer, TPA office.
+- `src/features/policies/agentPolicy/sections.tsx` (new): the expanded-row details (Policy information, Coverage information, Insured members, Insurer and TPA office) and the status badges. Earlier versions showed one record at a time as cards; see "Layout" below.
 - `src/features/policies/Policies.tsx`: renders the new screen for `role === 'agent'` in API mode.
 - `src/services/http.ts`: per-call `accept`; body-level 401 handling (see Central client).
 - `src/auth/session.tsx`: clears the policy cache on sign-in and sign-out.
@@ -125,14 +125,24 @@ If the session has no `permittedPolicy`, no request is sent and the screen says 
 
 ### Response handling
 - The response must be an array; anything else is an error ("unexpected format"), never shown as "no policies".
-- Records are kept exactly as returned (not mutated, merged or grouped); fields not in the sample stay on the object.
-- Each record is shown on its own. With more than one, a selector lists them (50 at a time, "Show more"). Selection keys are `insuredPersonId` plus an occurrence number, so duplicate or missing IDs still select the right record.
+- Records are kept exactly as returned (not mutated); fields not in the sample stay on the object.
+- Layout: see "Layout (compact table)" below. Member keys are `insuredPersonId` plus an occurrence number, so duplicate or missing IDs stay distinct.
 - Local search (no API call) over `insuredName`, `customerId`, `ghplCardId`, `insuredPolicyNo`, `policyNumber`, `insuredPersonId`.
 - `policyNumber` is shown as "Policy name" and `insuredPolicyNo` as "Policy number", per the spec.
 - Status: `policyActiveFlag = 1` and `policyExpiredFlag = 0` gives Active; `0` and `1` gives Expired. Any other combination shows "Status not confirmed", with the raw flags in a tooltip.
-- Nulls show "-" ("Not available" for Insured name); no name is built from other fields.
+- In the expanded details, fields with no value are left out (no "-", null or undefined shown); in the members table a column is left out when no member has a value. No name is built from other fields.
 - Amounts use Indian grouping (₹15,00,000). Dates use DD-Mon-YYYY.
 - Codes are shown as returned, with no mapping: `gender`, `relationCode`, `tpaState` ("34"), `planOpted`, `policyType`, `policyYear`, `policyRenewType`.
+
+### Layout (compact table)
+Requested by the project owner ("Policy Page – Simplify UI with Compact Data Table and Expandable Details").
+- One table row per policy: records with the same `insuredPolicyNo` are that policy's insured members (confirmed by the project owner). A record with no `insuredPolicyNo` gets its own row ("Not available"). Rows keep the API order (first appearance).
+- Columns: Policy number (`insuredPolicyNo`), Policy holder (`policyHolderName`), Insurance company (`insurerName`), Start date (`policyFromDate`), End date (`policyToDate`), Status, Action. There is no Members column (owner's choice).
+- When the members of one policy disagree on a policy-level value (holder, dates, status, sum insured, ...), it shows "Varies by member" instead of picking one; differing member values (sum insured, status) then appear as columns in the members table.
+- One row is expanded at a time, directly below itself across the table width (row click or the View details / Hide details button, with `aria-expanded`). Sections: Policy information; Coverage information, with Room Rent Eligibility (one button per distinct `policyId`, labelled with the ID when there is more than one); Insured members; Insurer and TPA office.
+- PED waiting period is not shown: no such field is in the API response.
+- Search is the existing local search (now matching a policy when any of its members match). No filters were added. 50 rows at a time with "Show more". Fade-in uses CSS (no animation library in the project) and is off with reduced motion.
+- Mobile (820 px and below): rows become cards; the details panel sits under its card and the members table scrolls sideways.
 
 ### Caching
 - In memory, keyed by agent code, for the signed-in session. Returning to the screen does not call the API again; Refresh and Retry do.
@@ -158,6 +168,18 @@ The stub served the supplied sample record exactly, plus variants of it.
 | Sign out, then sign in | new request (cache cleared) |
 | Tablet (900 px) and mobile (390 px) | no horizontal overflow |
 
+Compact table (re-tested after the redesign, local stub, 71 records under 65 policy numbers):
+
+| Scenario | Result |
+|---|---|
+| Grouping | 65 rows; the sample policy number with 6 members shows one row; a null `insuredPolicyNo` gets its own "Not available" row |
+| Differing holder, sum insured and status within one policy | "Varies by member" in the row; sum insured and status shown per member |
+| Expand / collapse | details row directly below, spanning all 7 columns; only one open; no empty, null or undefined values |
+| Room rent from the expanded row | same requests and results as before (full Room rent regression re-run) |
+| Search, no match, Show more (50 → 65) | correct; no API calls |
+| Loading, empty, HTTP 500 + Retry, 401 on Refresh | skeleton; empty message; error with Retry; signed out to sign-in |
+| Desktop 1366 px, mobile 390 px | no horizontal overflow of the page; members table scrolls inside its panel |
+
 ### Open questions for the backend team
 1. Is the response always an array, also for errors? What does an invalid agent code return?
 2. What do the `policyActiveFlag` and `policyExpiredFlag` combinations mean, other than 1/0 and 0/1?
@@ -165,10 +187,10 @@ The stub served the supplied sample record exactly, plus variants of it.
 4. In the sample, `policyNumber` and `policyHolderName` hold the product name. Confirm that `policyNumber` is meant to be the policy name.
 5. `agentCode` in the response ("AAAA123123") differs from the request ("ABC0010941"). Which is the agent's code?
 6. How many records can one agent have? If thousands, server-side paging and search would be needed.
-7. Is a record one insured member? Do several records with the same `policyId` mean members of one policy?
+7. Is a record one insured member? (The portal now groups records by `insuredPolicyNo`, as confirmed by the project owner.) Can one `insuredPolicyNo` hold several `policyId` values?
 
 ## 3. Room rent eligibility: `GET {mis base}/MISService/policyLimits?policyId=<id>`
-Screen: the agent's Policy details (API mode). The **View Room Rent Eligibility** button is in the Policy overview header of every record shown, next to the status badge. The API is called only when the button is clicked, never on page load.
+Screen: the agent's Policy details (API mode). The **View Room Rent Eligibility** button is in the Coverage information header of an expanded policy row (one per distinct `policyId` among its members). The API is called only when the button is clicked, never on page load.
 
 ### Policy ID mapping
 `policyId` is the selected record's own **`policyId`** field from the Agent Policies API (`roomRentPolicyId()` in `RoomRentEligibility.tsx`, the only place to change it). It is not `currentPolicyId`, and not the login policies' `ID` or `BASE_POLICY_ID`. This is pending backend confirmation (see the questions below). When a record's `policyId` is null, its button is disabled with "Policy ID not available for this record".

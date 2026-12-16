@@ -490,3 +490,51 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
 .mis-br b{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
 @media (max-width:600px){.mis-bar{grid-template-columns:1fr;gap:4px}}
 @media (max-width:600px){.mis-ct th,.mis-ct td{padding-left:8px;padding-right:8px;font-size:13px}.mis-ct th{white-space:normal}}
+
+/* ---------- Agent policy table (compact rows, one expandable row) ---------- */
+.pt-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--border)}
+.pt-search{position:relative;flex:1 1 320px;max-width:460px}
+.pt-tbl>tbody>tr>td{padding:8px 10px}.pt-tbl>thead th{padding:0 10px}
+.pt-tbl .pt-wrap{min-width:140px}
+.pt-row{cursor:pointer;transition:background-color .15s ease}
+.pt-row.open,.pt-row.open:hover{background:var(--surface-2)}
+.pt-row.open td{border-bottom-color:transparent}
+.pt-row.open td:first-child{box-shadow:inset 3px 0 0 var(--primary)}
+.pt-tg svg{transition:transform .15s ease}
+.tbl tbody tr.pt-detail:hover{background:var(--surface-2)}
+.pt-detail>td{background:var(--surface-2);padding:0 12px 14px;cursor:default}
+.pt-exp{display:grid;gap:12px;animation:pdIn .2s ease-out}
+.pt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.pt-block{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;min-width:0}
+.pt-block-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pt-block-h h3{margin:0;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.pt-block-h h3 svg{width:16px;height:16px;color:var(--link)}
+.pt-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px 16px;margin:0}
+.pt-facts>div{min-width:0}
+.pt-facts dt{font-size:12px;color:var(--text-2)}
+.pt-facts dd{margin:2px 0 0;font-size:13px;overflow-wrap:anywhere}
+.pt-members{border:1px solid var(--border);border-radius:8px}
+.pt-members .tbl td,.pt-members .tbl th{white-space:nowrap;padding:6px 10px;height:auto}
+.pt-more{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--border)}
+@media (prefers-reduced-motion:reduce){.pt-exp{animation:none}.pt-row,.pt-tg svg{transition:none}}
+@media (max-width:820px){
+  .pt-search{max-width:none}
+  .tbl.stack tr.pt-row.open{border-color:var(--primary);margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0}
+  .tbl.stack tr.pt-row.open td:first-child{box-shadow:none}
+  .tbl.stack tr.pt-detail{margin-top:0;border-top:0;border-color:var(--primary);border-top-left-radius:0;border-top-right-radius:0;background:var(--surface-2);padding:8px}
+  .tbl.stack tr.pt-detail>td{display:block;padding:0;text-align:left;background:transparent}
+  .tbl.stack tr.pt-detail>td::before{display:none}
+  /* The members table inside a stacked row stays a normal (scrollable) table. */
+  .tbl.stack .pt-members .tbl thead{display:table-header-group}
+  .tbl.stack .pt-members .tbl{display:table;width:100%}
+  .tbl.stack .pt-members .tbl tbody{display:table-row-group}
+  .tbl.stack .pt-members .tbl tr{display:table-row;border:0;margin:0;padding:0;border-radius:0;width:auto;background:transparent}
+  .tbl.stack .pt-members .tbl td{display:table-cell;text-align:left;padding:6px 10px;border-bottom:1px solid var(--border)}
+  .tbl.stack .pt-members .tbl td::before{display:none}
+  .pt-facts{grid-template-columns:1fr 1fr}
+}
+/* width:0 + min-width:100% keeps the (scrollable) members table from widening the policy table. */
+.pt-exp{width:0;min-width:100%}
+
+.pt-rr{display:grid;gap:6px;width:100%}
+.pt-rr-i{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}

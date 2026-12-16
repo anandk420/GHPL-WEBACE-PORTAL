@@ -168,3 +168,50 @@ export const matchesSearch = (r: AgentPolicyRecord, q: string) => {
   if (!s) return true;
   return SEARCH_FIELDS.some(f => { const x = r[f]; return x !== null && x !== undefined && String(x).toLowerCase().includes(s); });
 };
+
+/* ---------------------------------------------------------------- policy rows (grouping confirmed by the project owner) */
+
+/**
+ * One policy row of the Policy table: the records that share an `insuredPolicyNo` (project owner's rule:
+ * records with the same policy number are the members of that policy). Records without a policy number are
+ * never grouped with anything: each forms its own row. API order is kept (first appearance of each number).
+ */
+export interface PolicyGroup {
+  key: string;
+  policyNo: string | null;
+  members: { r: AgentPolicyRecord; k: string }[];
+}
+
+export function groupByPolicyNo(rows: readonly AgentPolicyRecord[]): PolicyGroup[] {
+  const keys = recordKeys(rows);
+  const out: PolicyGroup[] = [];
+  const byNo = new Map<string, PolicyGroup>();
+  rows.forEach((r, i) => {
+    const no = typeof r.insuredPolicyNo === 'string' && r.insuredPolicyNo.trim() ? r.insuredPolicyNo.trim() : null;
+    if (no === null) { out.push({ key: `rec:${keys[i]}`, policyNo: null, members: [{ r, k: keys[i] }] }); return; }
+    let g = byNo.get(no);
+    if (!g) { g = { key: `pol:${no}`, policyNo: no, members: [] }; byNo.set(no, g); out.push(g); }
+    g.members.push({ r, k: keys[i] });
+  });
+  return out;
+}
+
+/**
+ * A policy-level value for a group: the value when every member record that has one agrees, `varies` when
+ * they differ (never picks one silently), null when no record has a value.
+ */
+export function sharedValue<K extends keyof AgentPolicyRecord>(g: PolicyGroup, f: K): { value: AgentPolicyRecord[K] | null; varies: boolean } {
+  const present = g.members.map(m => m.r[f]).filter(x => x !== null && x !== undefined && x !== '');
+  if (!present.length) return { value: null, varies: false };
+  const distinct = new Set(present.map(x => String(x)));
+  return distinct.size === 1 ? { value: present[0], varies: false } : { value: null, varies: true };
+}
+
+/** Group status: the members' status when they all agree, otherwise null (shown as varying). */
+export function groupStatus(g: PolicyGroup): FlagStatus | null {
+  const all = g.members.map(m => policyFlagStatus(m.r));
+  return all.every(s => s.label === all[0].label) ? all[0] : null;
+}
+
+/** A group matches the search when any of its member records matches. */
+export const groupMatchesSearch = (g: PolicyGroup, q: string) => g.members.some(m => matchesSearch(m.r, q));

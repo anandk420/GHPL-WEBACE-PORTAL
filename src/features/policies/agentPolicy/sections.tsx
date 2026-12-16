@@ -1,22 +1,20 @@
 /*
- * Presentation sections for one Agent Policies record (Policy details, agent, API mode).
+ * Presentation for the Policy table (Policy details, agent, API mode): status badges and the expanded
+ * details of one policy row (the member records that share an insuredPolicyNo).
  * Values are shown exactly as returned: no derived names, no code-to-label mappings that the project
  * cannot verify (gender, relation, state, plan, policy type stay as the API sends them).
+ * Empty values are left out. A policy-level value on which the members disagree shows "Varies by member".
  */
 import type { ReactNode } from 'react';
 import { Icon } from '../../../components/ui/Icon';
-import { InfoRow } from '../../../components/ui/basics';
-import { apiDate, inr, v } from '../../../lib/format';
-import { policyFlagStatus, type AgentPolicyRecord } from '../../../services/agentPolicies';
+import { apiDate, inr } from '../../../lib/format';
+import {
+  groupStatus, policyFlagStatus, sharedValue, type AgentPolicyRecord, type FlagStatus, type PolicyGroup,
+} from '../../../services/agentPolicies';
 import { RoomRentButton } from './RoomRentEligibility';
 
 type R = AgentPolicyRecord;
-const NA = 'Not available';
-
-/** Number with Indian digit grouping, "-" when empty. */
-const num = (n: number | null | undefined) => (n === null || n === undefined || isNaN(Number(n)) ? '-' : Number(n).toLocaleString('en-IN'));
-
-/** Card with an icon heading, used by every section. */
+/** Card with an icon heading (also used by the agent claim details page). */
 export function Section({ icon, title, sub, children, aside }: { icon: string; title: string; sub?: string; children: ReactNode; aside?: ReactNode }) {
   return (
     <section className="card pd-sec" aria-label={title}>
@@ -32,156 +30,150 @@ export function Section({ icon, title, sub, children, aside }: { icon: string; t
   );
 }
 
-const Rows = ({ rows }: { rows: [string, ReactNode][] }) => (
-  <dl className="info pd-dl">{rows.map(([l, x]) => <InfoRow key={l} label={l} value={x} />)}</dl>
-);
+const VARIES = 'Varies by member';
+const empty = (x: unknown) => x === null || x === undefined || (typeof x === 'string' && !x.trim());
 
+const flagTitle = (r: R) => `Active flag: ${r.policyActiveFlag ?? '-'}, expired flag: ${r.policyExpiredFlag ?? '-'}`;
+
+/** Status of one record. */
 export function StatusBadge({ r }: { r: R }) {
   const s = policyFlagStatus(r);
+  return <span className={`badge ${s.tone}`} title={s.known ? undefined : flagTitle(r)}>{s.label}</span>;
+}
+
+/** Status of a policy row: the members' common status, or "Varies by member". */
+export function GroupStatusBadge({ g }: { g: PolicyGroup }) {
+  const s: FlagStatus | null = groupStatus(g);
+  if (!s) return <span className="badge warn">{VARIES}</span>;
+  return <span className={`badge ${s.tone}`} title={s.known ? undefined : flagTitle(g.members[0].r)}>{s.label}</span>;
+}
+
+/** A policy-level value of the group, formatted; "Varies by member" when members differ; null when absent. */
+export function groupText<K extends keyof R>(g: PolicyGroup, f: K, fmt: (x: R[K]) => string = x => String(x)): string | null {
+  const s = sharedValue(g, f);
+  if (s.varies) return VARIES;
+  return s.value === null ? null : fmt(s.value as R[K]);
+}
+
+/** Label/value list that leaves out empty values. */
+function Facts({ rows }: { rows: [string, ReactNode][] }) {
+  const shown = rows.filter(([, x]) => !empty(x) && x !== '-');
+  if (!shown.length) return <p className="small muted" style={{ margin: 0 }}>No details returned.</p>;
   return (
-    <span className={`badge ${s.tone}`} title={s.known ? undefined : `Active flag: ${v(r.policyActiveFlag)}, expired flag: ${v(r.policyExpiredFlag)}`}>
-      {s.label}
-    </span>
+    <dl className="pt-facts">
+      {shown.map(([l, x]) => <div key={l}><dt>{l}</dt><dd className={x === VARIES ? 'muted' : undefined}>{x}</dd></div>)}
+    </dl>
   );
 }
 
-/** Highlight band: policy name, holder, status, insurer and the key figures. */
-export function PolicyHero({ r }: { r: R }) {
-  const s = policyFlagStatus(r);
+function Block({ icon, title, aside, children }: { icon: string; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <div className="hero pd-hero">
-      <div className="row wrap" style={{ justifyContent: 'space-between', gap: 8 }}>
-        <span className="pill-w"><Icon name="shield" /> {r.insurerName ?? 'Insurer not available'}</span>
-        <span className="pill-w" title={s.known ? undefined : `Active flag: ${v(r.policyActiveFlag)}, expired flag: ${v(r.policyExpiredFlag)}`}>
-          <Icon name={s.label === 'Active' ? 'check' : s.known ? 'clock' : 'info'} /> {s.label}
-        </span>
+    <section className="pt-block" aria-label={title}>
+      <div className="pt-block-h"><h3><Icon name={icon} /> {title}</h3>{aside}</div>
+      {children}
+    </section>
+  );
+}
+
+const money = (x: unknown) => inr(x as number);
+const date = (x: unknown) => apiDate(x as string);
+
+/** Member columns: shown only when at least one member has a value. */
+const MEMBER_COLS: { l: string; f: (r: R) => ReactNode; when?: (g: PolicyGroup) => boolean }[] = [
+  { l: 'Member name', f: r => r.insuredName ?? <span className="muted">Name not available</span> },
+  { l: 'Relation code', f: r => r.relationCode },
+  { l: 'Date of birth', f: r => (empty(r.dateOfBirth) ? null : apiDate(r.dateOfBirth)) },
+  { l: 'Age', f: r => r.age },
+  { l: 'Gender', f: r => r.gender },
+  { l: 'GH card ID', f: r => r.ghplCardId },
+  { l: 'Insurer card ID', f: r => r.insurerCardId },
+  { l: 'Customer ID', f: r => r.customerId },
+  { l: 'Insured person ID', f: r => r.insuredPersonId },
+  // Per-member figures only when they differ between members (otherwise shown once under Coverage).
+  { l: 'Sum insured', f: r => (empty(r.sumInsured) ? null : inr(r.sumInsured)), when: g => sharedValue(g, 'sumInsured').varies },
+  { l: 'Status', f: r => <StatusBadge r={r} />, when: g => groupStatus(g) === null },
+];
+
+function Members({ g }: { g: PolicyGroup }) {
+  const cols = MEMBER_COLS.filter(c => (c.when ? c.when(g) : g.members.some(m => !empty(c.f(m.r)))));
+  return (
+    <Block icon="users" title={`Insured members (${g.members.length})`}>
+      <div className="tw pt-members">
+        <table className="tbl">
+          <thead><tr>{cols.map(c => <th key={c.l}>{c.l}</th>)}</tr></thead>
+          <tbody>{g.members.map(m => (
+            <tr key={m.k}>{cols.map(c => { const x = c.f(m.r); return <td key={c.l} data-l={c.l}>{empty(x) ? '-' : x}</td>; })}</tr>
+          ))}</tbody>
+        </table>
       </div>
-      <h2 className="pd-hero-t">{r.policyNumber ?? 'Policy name not available'}</h2>
-      <div className="muted">
-        {r.policyHolderName ?? 'Policy holder not available'} · Policy number {r.insuredPolicyNo ?? NA}
-      </div>
-      <div className="hstats">
-        <div><b>{inr(r.sumInsured)}</b><span>Sum insured</span></div>
-        <div><b>{inr(r.cumulativeBonus)}</b><span>Cumulative bonus</span></div>
-        <div><b>{inr(r.premium)}</b><span>Premium</span></div>
-        <div><b>{apiDate(r.policyFromDate)} to {apiDate(r.policyToDate)}</b><span>Policy period</span></div>
-      </div>
+    </Block>
+  );
+}
+
+/** Room Rent Eligibility: one button per distinct policyId among the members (normally one). */
+function RoomRent({ g }: { g: PolicyGroup }) {
+  const byId = new Map<string, R>();
+  g.members.forEach(m => { const id = m.r.policyId == null ? '' : String(m.r.policyId); if (!byId.has(id)) byId.set(id, m.r); });
+  const list = [...byId.entries()];
+  if (list.length === 1) return <RoomRentButton r={list[0][1]} />;
+  // Several policy IDs under one policy number: label each button with the policy ID it checks.
+  return (
+    <div className="pt-rr">
+      {list.map(([id, r]) => (
+        <div key={id || 'none'} className="pt-rr-i"><span className="small muted">{id ? `Policy ID ${id}` : 'Policy ID not available'}</span><RoomRentButton r={r} /></div>
+      ))}
     </div>
   );
 }
 
-export function PolicyOverview({ r }: { r: R }) {
+/** Everything known about one policy row, shown in the row expanded below it. */
+export function PolicyExpanded({ g }: { g: PolicyGroup }) {
+  const tpaAddress = groupText(g, 'tpaAddress1') === VARIES ? VARIES
+    : [groupText(g, 'tpaAddress1'), groupText(g, 'tpaAddress2'), groupText(g, 'tpaCity'), groupText(g, 'tpaPincode')].filter(Boolean).join(', ');
   return (
-    <Section icon="shield" title="Policy overview" sub="Policy as returned for this record"
-      aside={<div className="row wrap gap8" style={{ alignItems: 'center' }}><StatusBadge r={r} /><RoomRentButton r={r} /></div>}>
-      <Rows rows={[
-        ['Policy name', r.policyNumber],
-        ['Policy holder', r.policyHolderName],
-        ['Policy number', r.insuredPolicyNo],
-        ['Policy ID', r.policyId],
-        ['Policy start date', apiDate(r.policyFromDate)],
-        ['Policy end date', apiDate(r.policyToDate)],
-        ['Policy inception date', apiDate(r.policyInceptionDate)],
-        ['Sum insured', inr(r.sumInsured)],
-        ['Cumulative bonus', inr(r.cumulativeBonus)],
-        ['Policy status', <StatusBadge r={r} />],
-        ['Total lives', num(r.totalLives)],
-        ['Initial lives', num(r.initialLives)],
-        ['Group name', r.groupName],
-        ['UIN number', r.uinNumber],
-      ]} />
-    </Section>
-  );
-}
-
-export function MemberInfo({ r }: { r: R }) {
-  return (
-    <Section icon="user" title="Insured member information" sub={r.insuredName ?? 'Insured name not available'}>
-      <Rows rows={[
-        ['Insured person ID', r.insuredPersonId],
-        ['Insured name', r.insuredName ?? NA],
-        ['Agent code', r.agentCode],
-        ['Customer ID', r.customerId],
-        ['GHPL card ID', r.ghplCardId],
-        ['Insurer card ID', r.insurerCardId],
-        ['Date of birth', apiDate(r.dateOfBirth)],
-        ['Age', r.age],
-        ['Gender', r.gender],
-        ['Marital status', r.maritalStatus],
-        ['Occupation', r.occupation],
-        ['Blood group', r.bloodGroup],
-        ['Relation code', r.relationCode],
-        ['Date of joining', apiDate(r.dateOfJoining)],
-        ['Date of leaving', apiDate(r.dateOfLeaving)],
-        ['Insured inception date', apiDate(r.insuredInceptionDate)],
-        ['Grade', r.grade],
-        ['Member code', r.memberCode],
-      ]} />
-    </Section>
-  );
-}
-
-export function PremiumInfo({ r }: { r: R }) {
-  const money: [string, number | null][] = [['Sum insured', r.sumInsured], ['Premium', r.premium], ['Net premium with tax', r.netPremiumWithTax]];
-  return (
-    <Section icon="rupee" title="Premium and coverage">
-      <div className="pd-money">
-        {money.map(([l, x]) => <div key={l} className="pd-m"><div className="l">{l}</div><div className="v">{inr(x)}</div></div>)}
+    <div className="pt-exp">
+      <div className="pt-grid">
+        <Block icon="shield" title="Policy information">
+          <Facts rows={[
+            ['Policy number', g.policyNo],
+            ['Policy holder', groupText(g, 'policyHolderName')],
+            ['Insurance company', groupText(g, 'insurerName')],
+            ['Policy name', groupText(g, 'policyNumber')],
+            ['Policy type', groupText(g, 'policyType')],
+            ['Policy start date', groupText(g, 'policyFromDate', date)],
+            ['Policy end date', groupText(g, 'policyToDate', date)],
+            ['Policy inception date', groupText(g, 'policyInceptionDate', date)],
+            ['Policy status', <GroupStatusBadge g={g} />],
+            ['Policy ID', groupText(g, 'policyId')],
+            ['Group name', groupText(g, 'groupName')],
+            ['UIN number', groupText(g, 'uinNumber')],
+          ]} />
+        </Block>
+        <Block icon="rupee" title="Coverage information" aside={<RoomRent g={g} />}>
+          <Facts rows={[
+            ['Sum insured', groupText(g, 'sumInsured', money)],
+            ['Cumulative bonus', groupText(g, 'cumulativeBonus', money)],
+            ['Premium', groupText(g, 'premium', money)],
+            ['Net premium with tax', groupText(g, 'netPremiumWithTax', money)],
+            ['Plan opted', groupText(g, 'planOpted')],
+            ['Grade', groupText(g, 'grade')],
+            ['Policy year', groupText(g, 'policyYear')],
+            ['Policy renewal type', groupText(g, 'policyRenewType')],
+          ]} />
+        </Block>
       </div>
-      <Rows rows={[
-        ['Cumulative bonus', inr(r.cumulativeBonus)],
-        ['Basic premium', inr(r.basicPremium)],
-        ['Policy net premium', inr(r.policyNetPremium)],
-        ['Plan opted', r.planOpted],
-        ['Policy subtype ID', r.policySubtypeId],
-        ['Policy type', r.policyType],
-        ['Policy year', r.policyYear],
-        ['Policy renewal type', r.policyRenewType],
-      ]} />
-    </Section>
-  );
-}
-
-export function InsurerInfo({ r }: { r: R }) {
-  return (
-    <Section icon="building" title="Insurer information">
-      <dl className="info pd-dl one">
-        <InfoRow label="Insurer name" value={r.insurerName} />
-        <InfoRow label="Insurer code" value={r.insurerCode} />
-        <InfoRow label="Underwriter ID" value={r.underwriterId} />
-        <InfoRow label="Underwriter code" value={r.underwriterCode} />
-      </dl>
-    </Section>
-  );
-}
-
-const Tel = ({ n }: { n: string | null }) => (n ? <a className="linkbtn" href={`tel:${n.replace(/[^\d+]/g, '')}`}>{n}</a> : <>-</>);
-const Mail = ({ e }: { e: string | null }) => (e && /^[^\s@]+@[^\s@]+$/.test(e) ? <a className="linkbtn" href={`mailto:${e}`}>{e}</a> : <>{v(e)}</>);
-
-export function TpaOffice({ r }: { r: R }) {
-  return (
-    <Section icon="pin" title="TPA office information" sub={r.tpaOfficeName ?? undefined}>
-      <div className="pd-addr">
-        <div className="pd-addr-a">
-          <div className="sec-t"><Icon name="building" /> Office address</div>
-          <dl className="info pd-dl one">
-            <InfoRow label="TPA office ID" value={r.tpaOfficeId} />
-            <InfoRow label="TPA office name" value={r.tpaOfficeName} />
-            <InfoRow label="Address line 1" value={r.tpaAddress1} />
-            <InfoRow label="Address line 2" value={r.tpaAddress2} />
-            <InfoRow label="City" value={r.tpaCity} />
-            <InfoRow label="State" value={r.tpaState} />
-            <InfoRow label="PIN code" value={r.tpaPincode} />
-          </dl>
-        </div>
-        <div className="pd-contacts" aria-label="TPA office contacts">
-          <div className="sec-t"><Icon name="phone" /> Contacts</div>
-          <div className="pd-c"><Icon name="phone" /><div><div className="l">Phone number</div><Tel n={r.tpaPhoneNumber} /></div></div>
-          <div className="pd-c"><Icon name="file" /><div><div className="l">Fax number</div>{v(r.tpaFaxNumber)}</div></div>
-          <div className="pd-c"><Icon name="mail" /><div><div className="l">Branch head email</div><Mail e={r.tpaBranchHeadEmail} /></div></div>
-          <div className="pd-c"><Icon name="mail" /><div><div className="l">Operations head email</div><Mail e={r.tpaOperationsHeadEmail} /></div></div>
-        </div>
-      </div>
-    </Section>
+      <Members g={g} />
+      <Block icon="building" title="Insurer and TPA office">
+        <Facts rows={[
+          ['Insurer code', groupText(g, 'insurerCode')],
+          ['Underwriter code', groupText(g, 'underwriterCode')],
+          ['TPA office', groupText(g, 'tpaOfficeName')],
+          ['TPA address', tpaAddress || null],
+          ['TPA phone', groupText(g, 'tpaPhoneNumber')],
+          ['Branch head email', groupText(g, 'tpaBranchHeadEmail')],
+          ['Operations head email', groupText(g, 'tpaOperationsHeadEmail')],
+        ]} />
+      </Block>
+    </div>
   );
 }

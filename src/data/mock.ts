@@ -55,7 +55,7 @@ export const M: Record<string, MenuItem> = Object.fromEntries(MENUS.map(m=>[m.id
 /* shorthand: 'id' = all applicable rights except delete/approve; 'id!' = all; 'id:a,b' = explicit */
 export const PERM_SRC: Record<RoleId, string[]> = {
   insured:['dashboard','policies','ecards','claims:access,view,export','intimate','hospitals','profile','support'],
-  agent:['dashboard','policies','ecards','claims','customers','renewals','mis','hospitals','profile','support'],
+  agent:['dashboard','policies','ecards','claims','mis','hospitals','profile','support'], // Renewals and Customers removed for agents
   emp:['dashboard','policies','ecards','claims:access,view','intimate','hospitals','profile:access,view,edit','support'],
   hr:['dashboard','policies','ecards','claims','employees!','endorsements','renewals','mis','hospitals','profile','support'],
   provider:['dashboard','preauth:access,view,create,edit','claims:access,view','settlements','ecards:access,view','profile','support'],

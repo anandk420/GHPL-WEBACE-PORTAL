@@ -567,13 +567,13 @@ Agent, API mode only. Mock mode and other roles keep the existing Network hospit
 
 ## 10. Agent profile, profile updates and forgot password
 
-Profile: agent, API mode only (route `profile`); mock mode and other roles keep the existing My profile screen. Forgot password: the login screen's "Forgot password?" link in API mode; mock mode keeps the static support message.
+Profile: agent, API mode only (route `profile`); mock mode and other roles keep the existing My profile screen. Forgot password: see section 11.
 
 ### Files
-- `src/services/agentProfileApi.ts`: endpoint paths (`PROFILE_PATHS`), types (`AgentProfileDetails`, `AgentUnderwriterMapping`, `AgentProfile`, `ForgotPasswordRecord`, `ApiResponse<T>`, `UpdateApiResponse`, request types), `fetchAgentProfile`, `updateAgentEmail`, `updateAgentMobile`, `updateAgentNotification`, `updateAgentIRDACode`, `editAgentTagToInsurer`, `fetchAllUnderwriters`, `forgotPassword`, `profileUpdateBody`, `profileLoader`, `clearAgentProfile`, `WISH_TO_UPDATE_EXISTING_VALUE`.
+- `src/services/agentProfileApi.ts`: endpoint paths (`PROFILE_PATHS`), types (`AgentProfileDetails`, `AgentUnderwriterMapping`, `AgentProfile`, `ApiResponse<T>`, `UpdateApiResponse`, request types), `fetchAgentProfile`, `updateAgentEmail`, `updateAgentMobile`, `updateAgentNotification`, `updateAgentIRDACode`, `editAgentTagToInsurer`, `fetchAllUnderwriters`, `profileUpdateBody`, `profileLoader`, `clearAgentProfile`, `WISH_TO_UPDATE_EXISTING_VALUE`.
 - `src/config/agentProfileOptions.ts`: `NOTIFICATION_FLAG_OPTIONS` and `UW_STATUS_OPTIONS`, empty until the codes' meanings are confirmed.
-- `src/features/forms/AgentProfileApi.tsx`: the profile screen. `src/app/ForgotPassword.tsx`: the lookup modal.
-- Modified: `src/features/forms/Profile.tsx` (API-mode agent branch), `src/app/Login.tsx` (Forgot password link in API mode), `src/auth/session.tsx` (profile cache cleared at sign-in and sign-out).
+- `src/features/forms/AgentProfileApi.tsx`: the profile screen.
+- Modified: `src/features/forms/Profile.tsx` (API-mode agent branch), `src/auth/session.tsx` (profile cache cleared at sign-in and sign-out).
 
 ### Requests (central client; all under `{base}/agentServices`)
 | API | Method | Body / query | Token |
@@ -585,7 +585,6 @@ Profile: agent, API mode only (route `profile`); mock mode and other roles keep 
 | agentIRDACodeUpdate | POST | current details with `irdaCode` = new value | yes |
 | editAgentTagToInsurer | POST | `{ agentId: <profile irdaCode>, uwid: "<id>", uwAgentCode, uwActiveStatus: "<code>", uwMapId: <number> }` | yes |
 | underwriters | GET | `policyStr=-1` (full master; shared cache with hospital search) | yes |
-| forgotPassword | GET | `username=<entered>` (URL-encoded) | **no** |
 
 - **Identity:** `userName` = login response `username`. The login response has **no agentId**, so the first profile request sends `userName` only; the agentId from `agentProfileDetails.agentId` is used afterwards and for every update.
 - **"Current details"** = agentId, irdaCode, mobileNo, displayName, notificationFlag, emailId, name, userName exactly as last fetched (nulls kept), plus `wishToUpdateExisitngValue: true` (as in every sample). `passWord` is never sent, stored or shown; the nested placeholder objects of the fetch sample and its `"string"` values are not sent.
@@ -598,14 +597,11 @@ Profile: agent, API mode only (route `profile`); mock mode and other roles keep 
 - **Mappings:** each row has its own Edit (underwriter from the `policyStr=-1` master, agent code, status); `uwMapId` is kept. A mapping whose underwriter is not in the master keeps its current value. No add or delete.
 
 ### Forgot password
-Asks for the username, calls `forgotPassword` **without** a token, and shows "An account was found", the email **masked** (e.g. `r•••b@isbsindia.in`) and the server message; the userId is never shown. Empty `data` → "No account was found". `FAILURE` → the API message. HTTP 401/403 → "not available online right now; contact support" (the user is never signed out or redirected). No reset, OTP or new-password step is offered; the modal says online reset is not available and gives the support contacts.
+Superseded by section 11: the login "Forgot password?" link now opens the mobile-number flow (`ghpl/forgotPassword`). The interim `agentServices/forgotPassword` username lookup and its modal were removed.
 
 ### Tests run (local stub)
 | Scenario | Result |
 |---|---|
-| Forgot password, empty / double submit | field error, 0 calls / 1 call |
-| Lookup | `GET forgotPassword?username=rama.b%40isbsindia.in`, no Authorization header; masked email; no userId |
-| Empty data, `FAILURE`, HTTP 401 | "No account was found" / API message / "contact support"; stays on login |
 | Profile load | skeleton, then `POST fetchAgentProfile {"userName":"aaaa@yahoo.com"}` with Bearer; password value in the response never appears on the page |
 | Email: invalid, unchanged, `Status 0`, success | field errors; backend message with edit kept open; body with only `emailId` changed; refetch with agentId; new value shown |
 | Mobile: invalid, HTTP 500, success | field error; error toast; `mobileNo` changed only |
@@ -627,4 +623,56 @@ Asks for the username, calls `forgotPassword` **without** a token, and shows "An
 5. **`wishToUpdateExisitngValue`.** Meaning? `true` is sent, as in the samples.
 6. **notificationFlag values** and their descriptions.
 7. **editAgentTagToInsurer `agentId`.** The profile IRDA code is sent (the sample value matches it). Is it the IRDA code, the agent code, or another ID? Are `uwid` and `uwActiveStatus` strings (as sent) or numbers? What do the status values mean?
-8. **forgotPassword.** Is it reachable without a token? What does it do (send an email? nothing)? Is there a reset, OTP or change-password endpoint?
+
+## 11. Forgot password and reset password
+
+API mode only (signed out). Mock mode keeps the "contact support" modal on the login screen.
+
+### Files
+- `src/services/auth.ts` (modified): `forgotPasswordApi`, `resetPasswordApi`, `PasswordFlowError`, request/response types, `FORGOT_PASSWORD_PATH`, `RESET_PASSWORD_PATH`.
+- `src/app/PasswordRecovery.tsx` (new): `ForgotPasswordPage`, `ResetPasswordPage`, `ResetPasswordForm`, `ResetLinkInvalid`.
+- `src/config/passwordPolicy.ts` (new): `PASSWORD_RULES`, empty (the backend validates the password; confirmed).
+- `src/app/App.tsx` (modified): routes. `src/app/Login.tsx` (modified): the "Forgot password?" link opens `/forgot-password` in API mode, passing the mobile number typed on the login form; the brand panel was moved into `LoginArt` so the new screens reuse it (no visual or behaviour change).
+- Removed: `src/app/ForgotPassword.tsx` and `forgotPassword` (`GET agentServices/forgotPassword` lookup) from `agentProfileApi.ts`, superseded by this flow.
+
+### Routes
+| Path | When | Screen |
+|---|---|---|
+| `/forgot-password` | signed out, API mode | Forgot Password? |
+| `/reset-password?userId=<id>&checksum=<value>` | API mode, signed out or signed in | Reset Your Password (link format confirmed) |
+
+The deployed server must serve `index.html` for `/reset-password` (single-page app fallback), or links from the email will 404.
+
+### Requests (central client, no token, `Content-Type: application/json`, `Accept: */*`)
+| API | Body | Shown to the user |
+|---|---|---|
+| `POST {base}/ghpl/forgotPassword` | `{ mobileNumber }` | `status === "SUCCESS"`: the API message. Anything else (FAILURE, HTTP error): one generic message, so a registered number is never distinguishable from an unregistered one. Network failure: "could not reach the server". |
+| `POST {base}/ghpl/resetPassword` | `{ userId, checksum, newPassword, confirmPassword }` | `SUCCESS`: the API message, then sign-in after 4 seconds (or Go to sign in). FAILURE or HTTP 4xx: the backend message (e.g. expired link) with a "Request a new reset link" action; fallback "The reset link may be invalid or expired." |
+
+- **Validation.** Mobile: required; 10 digits starting 6 to 9 (the sign-in rule). Password: both fields required and must match; no other rules (the backend validates and its message is shown).
+- **Reset link.** `userId` and `checksum` are read from the query, then moved from the address bar into in-memory history state (a refresh keeps them). Missing or empty values show "invalid or incomplete link" with Request a new reset link.
+- **Passwords** exist only in component state, are cleared after a successful reset, and are never stored or logged. Show/hide toggles per field.
+- **Duplicate submissions** are blocked while a request runs; button text changes to Submitting / Resetting.
+
+### Tests run (local stub)
+| Scenario | Result |
+|---|---|
+| Login → Forgot password? | `/forgot-password`, heading and text as specified, mobile from the login form prefilled, Back to Login |
+| Empty / invalid mobile | field errors, 0 calls |
+| Three submits in the same tick | 1 `POST ghpl/forgotPassword {"mobileNumber":…}`, `Accept: */*`, JSON, no Authorization; inputs disabled while busy |
+| SUCCESS | API message shown |
+| FAILURE "Mobile number not registered", HTTP 500 | same generic message; no success shown |
+| `/reset-password` without params, or only userId | invalid-link screen |
+| With both params | form shown; params removed from the URL; refresh keeps the form |
+| Empty fields; mismatch | field errors; 0 calls |
+| Show/hide | toggles that field only |
+| Double submit; success | 1 request with userId, checksum and both passwords; message; redirect to /login; nothing in browser storage |
+| FAILURE (expired), HTTP 400 (invalid checksum), FAILURE (policy) | backend message, Request a new reset link, fields kept |
+| Mobile, tablet | no overflow |
+| Sign-in afterwards; reset link while signed in; `/forgot-password` while signed in | works; form shown; goes to the dashboard |
+
+### Not confirmed: backend team
+1. The reset email link must point to `<portal>/reset-password?userId=…&checksum=…` (confirmed with the project owner, to be confirmed with the backend's email template).
+2. How long a reset link stays valid, and whether it can be used more than once.
+3. The password policy, if the screen should show the rules up front instead of relying on the backend message.
+4. Whether `forgotPassword` returns a non-SUCCESS status for unregistered numbers (the screen hides the difference either way).

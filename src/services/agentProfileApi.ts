@@ -1,5 +1,5 @@
 /*
- * Agent profile (agent, API mode) and the login screen's account lookup. All paths under {base}/agentServices.
+ * Agent profile (agent, API mode). All paths under {base}/agentServices.
  *
  *   POST fetchAgentProfile          { userName, agentId? }                     profile + underwriter mappings
  *   POST agentEmailUpdate           profile details with the new emailId       { Status, Message }
@@ -8,7 +8,6 @@
  *   POST agentIRDACodeUpdate        profile details with the new irdaCode
  *   POST editAgentTagToInsurer      { agentId, uwid, uwAgentCode, uwActiveStatus, uwMapId }
  *   GET  underwriters?policyStr=-1  full underwriter master (shared loader with hospital search)
- *   GET  forgotPassword?username=   account lookup; sent WITHOUT a token (the user is not signed in)
  *
  * Passwords: `passWord` is never sent, never stored in UI state and never shown. The Swagger placeholder
  * values ("string", 0) of the samples are never sent.
@@ -24,7 +23,6 @@ export const PROFILE_PATHS = {
   notification: '/agentServices/agentNotificationUpdate',
   irda: '/agentServices/agentIRDACodeUpdate',
   tagInsurer: '/agentServices/editAgentTagToInsurer',
-  forgotPassword: '/agentServices/forgotPassword',
 } as const;
 
 export interface ApiResponse<T> { status: string; message: string; data: T }
@@ -37,7 +35,6 @@ export interface AgentProfileDetails {
 }
 export interface AgentUnderwriterMapping { uwid: number | string | null; uwAgentCode: string | null; underwriterName: string | null; uwActiveStatus: number | string | null; uwMapId: number | null }
 export interface AgentProfile { agentProfileDetails: AgentProfileDetails; agentUWMapping: AgentUnderwriterMapping[]; userName: string | null; agentId: number }
-export interface ForgotPasswordRecord { userId: string; emailId: string }
 
 /** What the screen keeps: the details without passWord. */
 export type ProfileDetails = Omit<AgentProfileDetails, 'passWord'>;
@@ -122,16 +119,3 @@ export const profileLoader = createKeyedLoader((userName: string) => fetchAgentP
   return p;
 }));
 export const clearAgentProfile = () => { profileLoader.clear(); knownAgentId.clear(); };
-
-/**
- * Account lookup for the login screen. Sent without a token (the user is not signed in). Returns the
- * backend message and the records exactly as returned; the screen decides what to reveal.
- */
-export async function forgotPassword(username: string): Promise<{ message: string; records: ForgotPasswordRecord[] }> {
-  const res = await apiRequest<unknown>('GET', PROFILE_PATHS.forgotPassword, { auth: false, query: { username }, accept: '*/*' });
-  const r = isObj(res) ? res : null;
-  const message = r && typeof r.message === 'string' && r.message.trim() ? r.message.trim() : '';
-  if (!r || r.status !== 'SUCCESS') throw new ApiError(200, message || 'We could not look up that username. Please try again.', null);
-  const records = Array.isArray(r.data) ? r.data.filter(isObj).map(x => ({ userId: str(x.userId) ?? '', emailId: str(x.emailId) ?? '' })) : [];
-  return { message, records };
-}

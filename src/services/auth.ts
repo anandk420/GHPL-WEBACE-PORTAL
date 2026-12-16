@@ -118,3 +118,56 @@ export function tokenExpiry(token: string): number | null {
 }
 /** A token without a readable `exp` counts as valid; the server's 401 then ends the session. */
 export const isTokenExpired = (token: string, now = Date.now()) => { const e = tokenExpiry(token); return e !== null && e <= now; };
+
+/* ---- password recovery (signed out, so no token is sent) ----
+ *   POST {base}/ghpl/forgotPassword  { mobileNumber }                                   -> { status, message, data: null }
+ *   POST {base}/ghpl/resetPassword   { userId, checksum, newPassword, confirmPassword } -> { status, message, data: null }
+ * Passwords are passed straight to the request body and never stored or logged.
+ */
+export const FORGOT_PASSWORD_PATH = '/ghpl/forgotPassword';
+export const RESET_PASSWORD_PATH = '/ghpl/resetPassword';
+
+export interface ForgotPasswordRequest { mobileNumber: string }
+export interface ResetPasswordRequest { userId: string; checksum: string; newPassword: string; confirmPassword: string }
+export interface PasswordApiResponse { status: string; message: string | null; data: null }
+
+/** Error carrying a message that is safe to show. */
+export class PasswordFlowError extends Error {}
+
+const statusMessage = (r: unknown) => {
+  const o = r && typeof r === 'object' && !Array.isArray(r) ? (r as { status?: unknown; message?: unknown }) : null;
+  return { ok: o?.status === 'SUCCESS', message: typeof o?.message === 'string' && o.message.trim() ? o.message.trim() : '' };
+};
+
+/**
+ * Starts password recovery. Returns the backend message only on SUCCESS. Any failure gets one generic
+ * message, so the screen never tells whether a mobile number is registered.
+ */
+export async function forgotPasswordApi(mobileNumber: string): Promise<string> {
+  let res: unknown;
+  try {
+    res = await apiRequest<PasswordApiResponse>('POST', FORGOT_PASSWORD_PATH, { body: { mobileNumber } satisfies ForgotPasswordRequest, auth: false, accept: '*/*' });
+  } catch (e) {
+    throw new PasswordFlowError(e instanceof ApiError && e.status === 0 ? e.message : 'We could not process your request right now. Please try again later.');
+  }
+  const { ok, message } = statusMessage(res);
+  if (!ok) throw new PasswordFlowError('We could not process your request right now. Please try again later.');
+  return message || 'Your request has been received.';
+}
+
+/** Sets a new password. On failure the backend message (e.g. an expired link) is shown when it sends one. */
+export async function resetPasswordApi(req: ResetPasswordRequest): Promise<string> {
+  let res: unknown;
+  try {
+    res = await apiRequest<PasswordApiResponse>('POST', RESET_PASSWORD_PATH, { body: req, auth: false, accept: '*/*' });
+  } catch (e) {
+    if (e instanceof ApiError) {
+      const backend = statusMessage(e.body).message;
+      throw new PasswordFlowError(e.status === 0 ? e.message : backend || (e.status >= 500 ? e.message : 'Your password could not be changed. The reset link may be invalid or expired.'));
+    }
+    throw new PasswordFlowError('Your password could not be changed. Please try again.');
+  }
+  const { ok, message } = statusMessage(res);
+  if (!ok) throw new PasswordFlowError(message || 'Your password could not be changed. The reset link may be invalid or expired.');
+  return message || 'Your password has been changed.';
+}

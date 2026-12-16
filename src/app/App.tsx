@@ -1,7 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { useSession } from '../auth/session';
+import { apiAuth, useSession } from '../auth/session';
 import { Shell } from './Shell';
 import { Login } from './Login';
+import { ForgotPasswordPage, ResetPasswordPage } from './PasswordRecovery';
 import { Guard } from './Guard';
 import { SCREENS } from '../features/registry';
 import { ClaimDetail } from '../features/claims/ClaimDetail';
@@ -11,12 +12,16 @@ export function App() {
   if (!role) return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      {apiAuth && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
+      {apiAuth && <Route path="/reset-password" element={<ResetPasswordPage />} />}
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
   return (
     <Routes>
       <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+      {/* A reset link opened in a tab that is already signed in still works. */}
+      {apiAuth && <Route path="/reset-password" element={<ResetPasswordPage />} />}
       <Route element={<Shell />}>
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="claims/:ccn" element={<Guard id="claims" title="Claim details"><ClaimDetail key={role} /></Guard>} />

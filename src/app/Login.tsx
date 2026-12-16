@@ -3,14 +3,13 @@ import { useState, type FormEvent } from 'react';
 import { ROLES } from '../data/mock';
 import type { RoleId } from '../data/types';
 import { apiAuth, useSession } from '../auth/session';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { clearAuth, loginApi, LoginError } from '../services/auth';
 import { Icon, Logo } from '../components/ui/Icon';
 import { useBusy } from '../lib/useAsync';
 import { simulate } from '../services/http';
 import { ModalBody, ModalFoot, useModal } from '../components/ui/overlays';
 import { LOGIN_NOTICE, SUPPORT } from '../config/support';
-import { ForgotPassword } from './ForgotPassword';
 
 const VIG = [
   { c: 'v1', icon: 'check', bg: 'linear-gradient(135deg,#0F766E,#2DD4BF)', s: 'Claim approved', b: '₹68,140' },
@@ -47,10 +46,29 @@ function SignInHelp({ close, title }: { close: () => void; title: 'help' | 'rese
   );
 }
 
+/** Left-hand brand panel of the sign-in screens (also used by Forgot / Reset password). */
+export function LoginArt() {
+  return (
+    <div className="lg-art" aria-hidden="true">
+      <div className="blob a" /><div className="blob b" /><div className="blob c" />
+      <div className="lg-brand"><Logo /><b>Good Health TPA</b></div>
+      <h1 className="lg-h">Health cover, <span>simply managed.</span></h1>
+      <p className="lg-p">Policies, e-cards, claims and network hospitals for members, employers, hospitals, insurers and intermediaries, in one place.</p>
+      <div className="vig">
+        {VIG.map(x => (
+          <div key={x.c} className={`vc ${x.c}`}><div className="vi" style={{ background: x.bg }}><Icon name={x.icon} size="l" /></div><div><small>{x.s}</small><b>{x.b}</b></div></div>
+        ))}
+      </div>
+      <div className="audience">{ROLES.map(r => <span key={r.id}><Icon name={r.icon} /> {r.label}</span>)}</div>
+    </div>
+  );
+}
+
 export function Login() {
   const { login, signIn } = useSession();
   const expired = !!(useLocation().state as { expired?: boolean } | null)?.expired;
   const modal = useModal();
+  const navigate = useNavigate();
   const [mobile, setMobile] = useState(remembered);
   const [remember, setRemember] = useState(() => !!remembered());
   const [caps, setCaps] = useState(false);
@@ -98,19 +116,7 @@ export function Login() {
 
   return (
     <div className="lg">
-      <div className="lg-art" aria-hidden="true">
-        <div className="blob a" /><div className="blob b" /><div className="blob c" />
-        <div className="lg-brand"><Logo /><b>Good Health TPA</b></div>
-        <h1 className="lg-h">Health cover, <span>simply managed.</span></h1>
-        <p className="lg-p">Policies, e-cards, claims and network hospitals for members, employers, hospitals, insurers and intermediaries, in one place.</p>
-        <div className="vig">
-          {VIG.map(x => (
-            <div key={x.c} className={`vc ${x.c}`}><div className="vi" style={{ background: x.bg }}><Icon name={x.icon} size="l" /></div><div><small>{x.s}</small><b>{x.b}</b></div></div>
-          ))}
-        </div>
-        <div className="audience">{ROLES.map(r => <span key={r.id}><Icon name={r.icon} /> {r.label}</span>)}</div>
-      </div>
-
+      <LoginArt />
       <div className="lg-form">
         <div className="lg-mhead"><Logo /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">
@@ -152,7 +158,7 @@ export function Login() {
         </div>
         <div className="lg-foot">
           <div className="row wrap" style={{ justifyContent: 'center', gap: 4 }}>
-            <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Forgot password?', render: close => (apiAuth ? <ForgotPassword close={close} /> : <SignInHelp title="reset" close={close} />) })}>Forgot password?</button>
+            <button className="linkbtn" type="button" onClick={() => (apiAuth ? navigate('/forgot-password', { state: { mobile } }) : modal.open({ title: 'Forgot password?', render: close => <SignInHelp title="reset" close={close} /> }))}>Forgot password?</button>
             <span aria-hidden="true">·</span>
             <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Help signing in', render: close => <SignInHelp title="help" close={close} /> })}>Help signing in</button>
           </div>

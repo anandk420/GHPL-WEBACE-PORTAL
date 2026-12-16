@@ -230,3 +230,38 @@ These categories are shown, each with a short description: Policy reports, Premi
   - branch, city and state dimensions
 - **Server-side work:** report aggregation and filtering endpoints. Filters currently run on the client side.
 - **Business confirmation:** the definitions of "pending claim" (the statuses above) and "premium" (policy `net`).
+
+## Page 6: Login (done)
+The sign-in page is shared by every role, so these changes apply to all users.
+
+### Built
+- **Remember mobile number:**
+  - It is opt-in and off by default.
+  - Only the mobile number is kept, in localStorage (`gh-remember-id`), and only after a successful sign-in. Unticking it removes the stored number.
+  - The password is never stored.
+  - **Please confirm that security policy allows this.**
+- **Show / hide password:** the control now reports its state (`aria-pressed`, plus a title).
+- **Caps Lock warning:** shown while the password field has focus and Caps Lock is on.
+- **Generic error:** an unrecognised number now shows "The mobile number or password is incorrect". It replaces "No account is registered with this mobile number", which revealed whether the account exists.
+- **One request at a time:** while signing in, the button reads "Signing in", is disabled and is `aria-busy`, and further submits are ignored. Enter still submits, and the labels are unchanged.
+- **User assistance (7.5):**
+  - "Help signing in" opens sign-in instructions plus support contact details, with phone and email links.
+  - The contact details now come from `config/support.ts`, shared with Help and support.
+  - "Forgot password?" explains that online reset is not available yet and gives the support contact.
+- **Service notice:** set `VITE_LOGIN_NOTICE` (and `VITE_LOGIN_NOTICE_LEVEL=warn` if needed) per deployment. Nothing is shown when it is unset.
+
+### Not built (no authentication or OTP API exists, and it is not simulated)
+- **7.2 forgot password with OTP:** request, verify, resend countdown and expiry, new password with confirmation and strength meter, plus the expired, invalid and used OTP states.
+- **7.3 account security:** lockout, CAPTCHA, rate-limit handling and session invalidation. These must be enforced by the backend; the frontend only renders its responses.
+- **7.4 login activity:** last successful login, new-device and suspicious-login alerts.
+
+### Backend dependencies (page 6)
+- **Login endpoint:** the real login endpoint and its error contract, with distinct codes for invalid credentials (generic), locked (with unlock time and instructions), CAPTCHA required (with challenge) and rate limited (with retry-after).
+- **Password recovery:**
+  - OTP request and verify endpoints, returning the OTP length, expiry and resend policy.
+  - Reset-password endpoint and the password policy (rules for the strength indicator and validation).
+- **Login activity and security:**
+  - last successful login timestamp
+  - new-device and suspicious-login notifications
+  - session list and invalidation
+- **Security sign-off:** confirmation from security that remembering the mobile number is allowed.

@@ -6,6 +6,7 @@ import { Accordion, Field, Options, PageHead } from '../../components/ui/basics'
 import { useToast } from '../../components/ui/overlays';
 import { useBusy } from '../../lib/useAsync';
 import { simulate } from '../../services/http';
+import { SUPPORT } from '../../config/support';
 
 export function Support() {
   const toast = useToast();
@@ -37,9 +38,9 @@ export function Support() {
             </div>
           </form>
           <div className="card"><div className="card-b grid" style={{ gap: 10 }}>
-            <div className="row gap8"><Icon name="phone" /> 1860 425 3545</div>
-            <div className="row gap8"><Icon name="mail" /> support@ghpltpa.example</div>
-            <div className="small muted">Weekdays 9:00 to 18:00 IST</div>
+            <div className="row gap8"><Icon name="phone" /> {SUPPORT.phone}</div>
+            <div className="row gap8"><Icon name="mail" /> {SUPPORT.email}</div>
+            <div className="small muted">{SUPPORT.hours}</div>
           </div></div>
         </div>
       </div>

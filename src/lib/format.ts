@@ -21,6 +21,18 @@ export const dt = (s: string | null | undefined): string => {
   return `${dd}-${MON[+m - 1]}-${y}${t ? ' ' + t.slice(0, 5) : ''}`;
 };
 
+/**
+ * API date-time such as "2026-11-15 00:00:00" as DD-Mon-YYYY; the time is shown only when it is not
+ * midnight. Anything that is not a valid YYYY-MM-DD date is returned unchanged; empty gives "-".
+ */
+export const apiDate = (s: string | null | undefined): string => {
+  if (!s) return '-';
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(s.trim());
+  if (!m || +m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return s;
+  const time = m[4] && !(m[4] === '00' && m[5] === '00' && (!m[6] || m[6] === '00')) ? ` ${m[4]}:${m[5]}` : '';
+  return `${m[3]}-${MON[+m[2] - 1]}-${m[1]}${time}`;
+};
+
 export const initials = (name: string) =>
   name.replace(/^Dr\.?\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 

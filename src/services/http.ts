@@ -39,9 +39,16 @@ const messageOf = (body: unknown): string | undefined => {
   return typeof m === 'string' && m.trim() ? m : undefined;
 };
 
-export async function apiRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, opts: { body?: unknown; auth?: boolean } = {}): Promise<T> {
+/** True for a body such as `{ "status": 401, "message": "Invalid or expired token" }`, whatever the HTTP status. */
+const isUnauthorizedBody = (body: unknown) =>
+  !!body && typeof body === 'object' && !Array.isArray(body) && Number((body as { status?: unknown }).status) === 401;
+
+export async function apiRequest<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string,
+  opts: { body?: unknown; auth?: boolean; accept?: string } = {},
+): Promise<T> {
   const auth = opts.auth !== false;
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: opts.accept ?? 'application/json' };
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   if (auth) {
     const h = hooks.authHeader();
@@ -60,6 +67,11 @@ export async function apiRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', p
   if (!res.ok) {
     if (res.status === 401 && auth) hooks.onUnauthorized();
     throw new ApiError(res.status, messageOf(data) ?? (res.status >= 500 ? 'The server could not complete the request. Please try again later.' : `Request failed (${res.status}).`), data);
+  }
+  // A token rejection reported in the body of a successful HTTP response goes down the same 401 path.
+  if (auth && isUnauthorizedBody(data)) {
+    hooks.onUnauthorized();
+    throw new ApiError(401, 'Your session has expired. Please sign in again.', data);
   }
   return data as T;
 }

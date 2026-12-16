@@ -19,6 +19,8 @@ With `VITE_DATA_SOURCE=mock` (the default), the prototype demo sign-in and data 
   - A guard flag stops repeated 401s from triggering repeated logouts or redirect loops.
   - The login call itself is unauthenticated, so a failed login never triggers the expiry path.
 - Errors become an `ApiError` with a user-safe message. The token is never put in a message or logged.
+- `accept` overrides the Accept header per call (the Agent Policies API documents `accept: */*`).
+- A body of `{ "status": 401, ... }` on an authenticated call is treated like HTTP 401 even when the HTTP status is 200, so a token rejection reported in the body also ends the session once.
 
 ## 1. Login (Agent): `POST {base}/ghpl/login`
 **Purpose:** authenticate on the existing sign-in form, create the Agent session, keep the JWT for later APIs, and keep the policy master data.
@@ -94,5 +96,71 @@ The backend host could not be reached from the build environment (DNS fails and 
 7. **Login-type flag:** the property name and values for AGENT and HR, for `resolveLoginRole`.
 
 ### Still on prototype data in API mode
-- All screens other than sign-in, including the dashboard figures.
+- All screens other than sign-in and the agent's Policy details (see section 2), including the dashboard figures.
 - The My profile details. They show the prototype agent until a profile API is provided.
+
+## 2. Agent Policies (Policy details): `POST {base}/agentServices/agentPolicies`
+Screen: **Policy details** in the agent's sidebar (route `/policies`), when signed in through the login API. In mock mode, and for every other role, the existing Policy details screen is unchanged.
+
+### Files
+- `src/services/agentPolicies.ts` (new): `AgentPolicyRecord` type, `getAgentPolicies(agentCode, { force })`, the per-agent cache and `clearAgentPolicyCache()`, `policyFlagStatus`, `recordKeys`, `matchesSearch`.
+- `src/features/policies/agentPolicy/AgentPolicyDetails.tsx` (new): page, record selector with local search, loading, empty and error states.
+- `src/features/policies/agentPolicy/sections.tsx` (new): hero summary, Policy overview, Insured member, Premium and coverage, Insurer, TPA office.
+- `src/features/policies/Policies.tsx`: renders the new screen for `role === 'agent'` in API mode.
+- `src/services/http.ts`: per-call `accept`; body-level 401 handling (see Central client).
+- `src/auth/session.tsx`: clears the policy cache on sign-in and sign-out.
+- `src/lib/format.ts`: `apiDate` for "YYYY-MM-DD HH:mm:ss" (date only when the time is midnight).
+- `src/styles.css`: `pd-*` classes appended for this screen.
+
+### Request mapping
+| Request | Source |
+|---|---|
+| `agentCode` | login response `permittedPolicy` (`useSession().account.permittedPolicy`) |
+| `Authorization: Bearer <token>` | login response `tokenType` and `accessToken`, added by the central client |
+| `accept: */*`, `Content-Type: application/json` | central client |
+
+If the session has no `permittedPolicy`, no request is sent and the screen says the agent code is not available.
+
+### Response handling
+- The response must be an array; anything else is an error ("unexpected format"), never shown as "no policies".
+- Records are kept exactly as returned (not mutated, merged or grouped); fields not in the sample stay on the object.
+- Each record is shown on its own. With more than one, a selector lists them (50 at a time, "Show more"). Selection keys are `insuredPersonId` plus an occurrence number, so duplicate or missing IDs still select the right record.
+- Local search (no API call) over `insuredName`, `customerId`, `ghplCardId`, `insuredPolicyNo`, `policyNumber`, `insuredPersonId`.
+- `policyNumber` is shown as "Policy name" and `insuredPolicyNo` as "Policy number", per the spec.
+- Status: `policyActiveFlag = 1` and `policyExpiredFlag = 0` gives Active; `0` and `1` gives Expired. Any other combination shows "Status not confirmed", with the raw flags in a tooltip.
+- Nulls show "-" ("Not available" for Insured name); no name is built from other fields.
+- Amounts use Indian grouping (₹15,00,000). Dates use DD-Mon-YYYY.
+- Codes are shown as returned, with no mapping: `gender`, `relationCode`, `tpaState` ("34"), `planOpted`, `policyType`, `policyYear`, `policyRenewType`.
+
+### Caching
+- In memory, keyed by agent code, for the signed-in session. Returning to the screen does not call the API again; Refresh and Retry do.
+- Cleared on sign-in and sign-out (including session expiry). A request still in flight when the cache is cleared cannot repopulate it.
+- If a refresh fails after a successful load, the earlier records stay on screen with a warning.
+
+### Tests run (local stub; the backend host is not reachable from the build environment)
+The stub served the supplied sample record exactly, plus variants of it.
+
+| Scenario | Result |
+|---|---|
+| Request | POST to `/agentServices/agentPolicies`, `accept: */*`, JSON body `{"agentCode":"ABC0010941"}` from `permittedPolicy`, Bearer token |
+| Loading | skeleton shown |
+| One record (supplied sample) | all sections rendered, no selector, no raw null/undefined, insured name "Not available", state "34" |
+| 74 records, including a duplicate ID, a null ID and a null name | selector with 50, then 74; duplicates labelled; each record selectable |
+| Search by card ID, customer ID, policy name; no match | correct results, no API calls |
+| Flags 0/1 and 1/1 | "Expired" and "Status not confirmed" |
+| Empty array | "No policy details found for this Agent." |
+| HTTP 500 with a stack trace | generic message and Retry; Retry loads |
+| Non-array response on refresh | earlier data kept, warning shown |
+| HTTP 401, and `{status:401}` with HTTP 200 | signed out, back to sign-in with the expired notice |
+| Revisit / Refresh | cached / new request |
+| Sign out, then sign in | new request (cache cleared) |
+| Tablet (900 px) and mobile (390 px) | no horizontal overflow |
+
+### Open questions for the backend team
+1. Is the response always an array, also for errors? What does an invalid agent code return?
+2. What do the `policyActiveFlag` and `policyExpiredFlag` combinations mean, other than 1/0 and 0/1?
+3. Code lists for `gender`, `relationCode`, `tpaState`, `planOpted`, `policyType`, `policyYear`, `policyRenewType`, `renewalStatus`, `insuredDeadStatus`, so they can be shown as labels.
+4. In the sample, `policyNumber` and `policyHolderName` hold the product name. Confirm that `policyNumber` is meant to be the policy name.
+5. `agentCode` in the response ("AAAA123123") differs from the request ("ABC0010941"). Which is the agent's code?
+6. How many records can one agent have? If thousands, server-side paging and search would be needed.
+7. Is a record one insured member? Do several records with the same `policyId` mean members of one policy?

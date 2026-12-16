@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { M, MEMBERS, TPA } from '../../data/mock';
 import type { Member, Policy } from '../../data/types';
-import { useAuthed } from '../../auth/session';
+import { apiAuth, useAuthed } from '../../auth/session';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, CardError, CardSkeleton, EmptyState, Field, InfoRow, Options, PageHead } from '../../components/ui/basics';
 import { Meter } from '../../components/ui/charts';
@@ -16,6 +16,7 @@ import { claimsFor, isMember, membersFor, policiesFor, polLabel } from '../../se
 import { MiniCard } from '../dashboard/parts';
 import { useRoomRent } from './RoomRent';
 import { useFocusIntent } from '../../lib/useFocusIntent';
+import { AgentPolicyDetails } from './agentPolicy/AgentPolicyDetails';
 
 /* ---------- member: My coverage ---------- */
 function MyCoverage() {
@@ -257,5 +258,7 @@ function PolicySearch() {
 export function Policies() {
   const { role } = useAuthed();
   useFocusIntent('policies', 'pq');
+  // Agent sign-in through the login API: policy details come from the Agent Policies API, never prototype data.
+  if (apiAuth && role === 'agent') return <AgentPolicyDetails />;
   return isMember(role) ? <MyCoverage /> : <PolicySearch />;
 }

@@ -136,3 +136,20 @@ The fields are grouped into five sections: Claim overview, Member details, Polic
   - hospital address on the claim
 - **Server-side filtering and counts:** for real data volumes, a claim-search date range parameter and server-side summary counts.
 - **Business confirmation:** the card and journey status mappings above.
+
+## Page 3: E-cards (done)
+`AgentEcardSearch` in `features/policies/Ecards.tsx` is shown for the Retail Agent only. Other roles keep the original three-field search.
+
+- **Search box:** one "Member" box accepts any of these without choosing a search type: member name, employee ID, member ID (`ipid`), e-card ID (GH card ID) or policy number.
+  - The existing search contract takes one identifier per request, so there is one box. More than one identifier cannot be entered, so no unsupported request is possible.
+  - The results show which field matched.
+- **Filters:** Policy (existing), Insurer, Policy status (Active / Expired / Upcoming) and Policy holder. They refine the identifier search and show as chips.
+- **Policy status rule** (`policyStatus` in `services/scope.ts`):
+  - Upcoming means the start date is after today.
+  - Otherwise the policy's own `expired` / `active` flags are used.
+- **States:** validation (at least 2 characters), loading, an error with retry, a "no members found" state, and Clear. The search is kept when you navigate away and back.
+- **Kept as before:** the family-members drawer and the e-card download actions.
+
+### Backend dependencies (page 3)
+- Mobile number on the member record, and a search parameter for it. **Mobile number search is not built.**
+- A combined identifier-plus-filter search endpoint. Filters currently refine results on the client side.

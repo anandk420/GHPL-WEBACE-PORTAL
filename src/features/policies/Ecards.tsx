@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { M, MEMBERS } from '../../data/mock';
 import type { Member } from '../../data/types';
-import { useAuthed } from '../../auth/session';
+import { apiAuth, useAuthed } from '../../auth/session';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, CardError, CardSkeleton, EmptyState, Field, InlineError, Options, PageHead, Skeleton } from '../../components/ui/basics';
 import { DataTable } from '../../components/ui/DataTable';
@@ -14,6 +14,7 @@ import { call, simulate } from '../../services/http';
 import { isMember, membersFor, pol, policiesFor, policyStatus, polLabel } from '../../services/scope';
 import { MiniCard } from '../dashboard/parts';
 import { useFocusIntent } from '../../lib/useFocusIntent';
+import { AgentEcardApiSearch } from './agentEcard/AgentEcardApiSearch';
 
 function MyEcards() {
   const { role } = useAuthed();
@@ -241,6 +242,9 @@ function AgentEcardSearch() {
 
 export function Ecards() {
   const { role } = useAuthed();
-  useFocusIntent('ecards', 'ecn');
+  const apiAgent = apiAuth && role === 'agent';
+  useFocusIntent('ecards', apiAgent ? 'ec-empName' : 'ecn');
+  // Agent sign-in through the login API: the E-Card Search API, never prototype members.
+  if (apiAgent) return <AgentEcardApiSearch />;
   return isMember(role) ? <MyEcards /> : role === 'agent' ? <AgentEcardSearch /> : <EcardSearch />;
 }

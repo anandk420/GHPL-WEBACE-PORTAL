@@ -97,7 +97,7 @@ The backend host could not be reached from the build environment (DNS fails and 
 7. **Login-type flag:** the property name and values for AGENT and HR, for `resolveLoginRole`.
 
 ### Still on prototype data in API mode
-- All screens other than sign-in and the agent's Policy details (see section 2), including the dashboard figures.
+- All screens other than sign-in, the agent's Policy details (sections 2 and 3) and the agent's E-cards (section 4), including the dashboard figures.
 - The My profile details. They show the prototype agent until a profile API is provided.
 
 ## 2. Agent Policies (Policy details): `POST {base}/agentServices/agentPolicies`
@@ -212,3 +212,65 @@ Screen: the agent's Policy details (API mode). The **View Room Rent Eligibility*
 2. Is `/MISService` under the same base as `/webaceAPI` (`…:8080/webaceAPI/MISService/policyLimits`, used now), or a different root? If different, set `VITE_MIS_API_BASE_URL`.
 3. What do `type` (e.g. "PD"), `siPer` and `siValue` mean, including units? They are shown raw until confirmed.
 4. What do failures return (unknown policy, no access): which HTTP status, `status` and `message`?
+
+## 4. Agent E-Card Search: `POST {base}/card/searchAgentCard`
+Screen: **E-cards** in the agent's sidebar (route `/ecards`), titled "E-Card Search", when signed in through the login API. In mock mode, and for every other role, the existing E-cards screen is unchanged.
+
+### Files
+- `src/services/ecardSearch.ts` (new): request, response and record types; `policyOptions`, `policyStrFor`, `buildEcardRequest`, `searchAgentCards`.
+- `src/features/policies/agentEcard/AgentEcardApiSearch.tsx` (new): search form, results table, and the loading, empty and error states.
+- `src/features/policies/Ecards.tsx`: renders the new screen for `role === 'agent'` in API mode.
+- `src/lib/format.ts`: `monDate` for "10-NOV-2026" style dates.
+- `src/styles.css`: `ec-*` classes appended.
+
+### Request mapping (always all six fields)
+| Field | Source |
+|---|---|
+| `policyStr` | "All policies": every distinct login-policy `ID`, joined with `\|`, in the order returned. Single policy: that policy's `ID`. |
+| `empName`, `policyNo`, `ghCardId` | Exactly one carries the entered value (leading and trailing spaces trimmed); the other two are `""` |
+| `agentCode` | login response `permittedPolicy` |
+| `moduleId` | the number `4` |
+
+- Policy options come from the login response's `policies` (`usePolicyMaster()`); there is no extra call.
+- The option value is the policy `ID`, never `BASE_POLICY_ID` or `POLICYNO`. The label is `POLICYHOLDERNAME`, else `POLICYNO`, else `POLICYCARDNAME`, followed by "(ID n)".
+- Duplicate IDs appear once. Policies with no `ID` are left out.
+- If no policy has an ID, or the session has no agent code, no request is sent and the form explains why.
+
+### One criterion at a time
+- Once one field has text, the other two are disabled, with a hint saying to clear the active field first.
+- A "Searching by …" chip shows the active field, with a button to clear it.
+- A search with all three fields empty is blocked with a message. The input keeps exactly what was typed; only the request value is trimmed.
+- Clear resets the three fields, the policy (back to All policies) and the results, as the existing e-card form does. It never calls the API.
+
+### Response handling
+- Success needs `status === "SUCCESS"` and `data` to be an array. Otherwise the API's `message` (or a generic one) is shown with Retry and Modify search.
+- Results use the shared table: S.No. plus the 17 specified columns, 10 rows per page, sortable, with the total count and a summary of the search criteria.
+- Nulls show "-", dates show as 10-Nov-2026, and the GH card ID is emphasised. On phones, rows stack into cards (the shared table's convention); on wider screens the table scrolls sideways.
+- Empty `data` shows "No E-Card records found for the selected search criteria." with Modify search.
+- No View or Download action: the API contract has no e-card document endpoint. The existing prototype download is a mock, so it is not reused.
+- Results and the form are kept while moving between screens, and cleared on sign-in and sign-out. Retry resends the last search, not edits made since.
+- A response that arrives after leaving the screen is dropped. HTTP 401 goes through the central sign-out.
+
+### Tests run (local stub, login returning 5 policies: IDs 123, 397, 398, a duplicate 397, and one without ID)
+| Scenario | Result |
+|---|---|
+| Open screen | 0 requests; 3 options plus "All policies (3)" |
+| Submit with no criterion | blocked, 0 requests |
+| All policies + employee name `"  G DHANUNJAYA  "` | `{"policyStr":"123\|397\|398","empName":"G DHANUNJAYA","policyNo":"","ghCardId":"","agentCode":"ABC0010941","moduleId":4}`, Bearer, `accept: application/json` |
+| Policy 397 + policy number | `policyStr: "397"`, only `policyNo` set |
+| All policies + GH card ID | only `ghCardId` set |
+| Clear | fields and policy reset, results removed, 0 requests |
+| Record with nulls | all "-", no raw null |
+| Empty `data`, `FAILURE`, HTTP 500 | empty state / API message / generic message, each with Retry and Modify search |
+| Slow response | skeleton, form visible, button disabled, double submit sends 1 request |
+| 23 records | 10 per page, "Showing 1 to 10 of 23" |
+| HTTP 401 | signed out with the expired notice; results cleared after signing in again |
+| Tablet, mobile | no page overflow |
+
+### Open questions for the backend team
+1. Is an empty `data` returned with `SUCCESS` when nothing matches, or does no match come back as a `FAILURE` status? (A `FAILURE` currently shows as an error with the API message.)
+2. Should `policyStr` for "All policies" be the login `ID`s (used now)? Your sample response shows `currentPolicyId: "586"`. Confirm that is the same identifier space.
+3. Is a search with all three criteria empty allowed (for example, to list every member of a policy)? It is blocked until confirmed.
+4. Is name search partial or exact, and is it case-sensitive?
+5. Is there an e-card view or download endpoint? If so, the request and response contract is needed.
+6. Is there a maximum length for `policyStr`, or a result limit for large agents?

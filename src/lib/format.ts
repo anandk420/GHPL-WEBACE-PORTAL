@@ -33,6 +33,15 @@ export const apiDate = (s: string | null | undefined): string => {
   return `${m[3]}-${MON[+m[2] - 1]}-${m[1]}${time}`;
 };
 
+/** "10-NOV-2026" (DD-MON-YYYY) as "10-Nov-2026". Anything else is returned unchanged; empty gives "-". */
+export const monDate = (s: string | null | undefined): string => {
+  if (!s) return '-';
+  const m = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(s.trim());
+  if (!m) return s;
+  const i = MON.findIndex(x => x.toLowerCase() === m[2].toLowerCase());
+  return i < 0 ? s : `${m[1].padStart(2, '0')}-${MON[i]}-${m[3]}`;
+};
+
 export const initials = (name: string) =>
   name.replace(/^Dr\.?\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
 

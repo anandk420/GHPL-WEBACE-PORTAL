@@ -31,10 +31,17 @@ export interface LoginResponse {
   policies?: AgentPolicy[] | null;
 }
 
+/** Values saved through the profile update APIs (only after the backend reports success). */
+export interface ProfileUpdates { emailId?: string; mobileNo?: string; irdaCode?: string; notificationFlag?: string }
+
 /** What the session keeps after a successful login. Never the password or its hash. */
 export interface AuthSession {
   role: RoleId;
-  user: { username: string | null; name: string | null; mobileNumber: string | null; uwName: string | null; permittedPolicy: string | null };
+  user: {
+    username: string | null; name: string | null; mobileNumber: string | null; uwName: string | null; permittedPolicy: string | null;
+    /** Profile values the backend confirmed as updated during this session (agent profile update APIs). */
+    profileUpdates?: ProfileUpdates;
+  };
   auth: { status: string; message: string | null; tokenType: string; accessToken: string; expiresIn: number | null };
   policies: AgentPolicy[];
 }

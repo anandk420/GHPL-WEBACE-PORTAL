@@ -567,64 +567,75 @@ Agent, API mode only. Mock mode and other roles keep the existing Network hospit
 5. Meaning of `"0"` in phone and fax fields (shown as returned) and of codes such as `hospclass`, `isPpn`, `nspCategories`, `nspSpecialities`.
 6. Is there server-side pagination for large result sets? None documented; results are paged in the browser.
 
-## 10. Agent profile, profile updates and forgot password
+## 10. Agent profile and profile updates
 
 Profile: agent, API mode only (route `profile`); mock mode and other roles keep the existing My profile screen. Forgot password: see section 11.
 
+**`fetchAgentProfile` is not called** (project owner's instruction). The profile is shown from the Login API response already in the session; the update APIs are called only when the agent saves a field.
+
 ### Files
-- `src/services/agentProfileApi.ts`: endpoint paths (`PROFILE_PATHS`), types (`AgentProfileDetails`, `AgentUnderwriterMapping`, `AgentProfile`, `ApiResponse<T>`, `UpdateApiResponse`, request types), `fetchAgentProfile`, `updateAgentEmail`, `updateAgentMobile`, `updateAgentNotification`, `updateAgentIRDACode`, `editAgentTagToInsurer`, `fetchAllUnderwriters`, `profileUpdateBody`, `profileLoader`, `clearAgentProfile`, `WISH_TO_UPDATE_EXISTING_VALUE`.
-- `src/config/agentProfileOptions.ts`: `NOTIFICATION_FLAG_OPTIONS` and `UW_STATUS_OPTIONS`, empty until the codes' meanings are confirmed.
-- `src/features/forms/AgentProfileApi.tsx`: the profile screen.
-- Modified: `src/features/forms/Profile.tsx` (API-mode agent branch), `src/auth/session.tsx` (profile cache cleared at sign-in and sign-out).
+- `src/services/agentProfileApi.ts`: `profileFromLogin`, `profileUpdateBody`, `updateAgentEmail`, `updateAgentMobile`, `updateAgentNotification`, `updateAgentIRDACode`, `editAgentTagToInsurer` (kept, not used: see below). The fetch call, its loader and cache were removed.
+- `src/features/forms/AgentProfileApi.tsx`: the profile screen, same layout, no loading step.
+- `src/services/auth.ts`: `ProfileUpdates`; `AuthSession.user.profileUpdates` holds values the backend confirmed this session.
+- `src/auth/session.tsx`: `recordProfileUpdate(patch)` (updates and re-saves the session); the profile cache clearing was removed.
+- `src/config/agentProfileOptions.ts`: unchanged (option lists still empty until the codes are confirmed).
 
-### Requests (central client; all under `{base}/agentServices`)
-| API | Method | Body / query | Token |
-|---|---|---|---|
-| fetchAgentProfile | POST | `{ userName }` on the first load; `{ userName, agentId }` once the profile has returned the agentId | yes |
-| agentEmailUpdate | POST | current details with `emailId` = new value | yes |
-| agentMobileUpdate | POST | current details with `mobileNo` = new value | yes |
-| agentNotificationUpdate | POST | current details with `notificationFlag` = new value (string) | yes |
-| agentIRDACodeUpdate | POST | current details with `irdaCode` = new value | yes |
-| editAgentTagToInsurer | POST | `{ agentId: <profile irdaCode>, uwid: "<id>", uwAgentCode, uwActiveStatus: "<code>", uwMapId: <number> }` | yes |
-| underwriters | GET | `policyStr=-1` (full master; shared cache with hospital search) | yes |
+### Displayed fields and their source (login response)
+| Profile field | Source | Editable |
+|---|---|---|
+| Agent name | `name` | no |
+| Agent code | `permittedPolicy` | no |
+| Email address | `username` (confirmed to be the email), or the email saved this session | yes: agentEmailUpdate |
+| Mobile number | `mobileNumber`, or the number saved this session | yes: agentMobileUpdate |
+| IRDA code | not in the login response: "Not provided at sign-in" until saved this session | yes: agentIRDACodeUpdate |
+| Notification setting | not in the login response: "Not provided at sign-in" until saved | yes: agentNotificationUpdate |
+| Underwriter | `uwName` | no |
+| Policies | count of `policies[]` | no |
 
-- **Identity:** `userName` = login response `username`. The login response has **no agentId**, so the first profile request sends `userName` only; the agentId from `agentProfileDetails.agentId` is used afterwards and for every update.
-- **"Current details"** = agentId, irdaCode, mobileNo, displayName, notificationFlag, emailId, name, userName exactly as last fetched (nulls kept), plus `wishToUpdateExisitngValue: true` (as in every sample). `passWord` is never sent, stored or shown; the nested placeholder objects of the fetch sample and its `"string"` values are not sent.
-- **Success:** fetch needs `status === "SUCCESS"` and `data.agentProfile.agentProfileDetails`. Updates succeed only when `Status` is `"1"`; otherwise the backend `Message` is shown. HTTP 200 alone is not success.
-- **After an update:** the backend message is shown, the edit closes, the changed value is shown at once and the profile is fetched again. If that refresh fails, the saved value stays and a warning is shown.
-- **One detail update at a time:** every detail update carries the other fields' current values, so a second one in flight could restore an old value. While one runs, the other detail Update buttons are disabled; Edit, Cancel and mapping edits stay available.
-- **Confirmation** before email, mobile, IRDA code and mapping updates (the mobile one notes that the mobile number is used to sign in). Notification updates apply directly.
-- **Validation:** email format; mobile 10 digits starting 6 to 9 (the portal's existing rule); IRDA code not empty; notification code not empty; mapping status a whole number; an unchanged value is not sent.
-- **Codes:** notification flag and mapping status are shown as raw codes ("3", "1") with a note that their meaning is not confirmed, and edited as text, until the option lists are filled.
-- **Mappings:** each row has its own Edit (underwriter from the `policyStr=-1` master, agent code, status); `uwMapId` is kept. A mapping whose underwriter is not in the master keeps its current value. No add or delete.
+Not shown, because the login response has no such fields: branch / location, designation, display name, agent numeric ID.
 
-### Forgot password
-Superseded by section 11: the login "Forgot password?" link now opens the mobile-number flow (`ghpl/forgotPassword`). The interim `agentServices/forgotPassword` username lookup and its modal were removed.
+### Update requests (central client, Bearer token, `Accept: */*`, all POST under `{base}/agentServices`)
+Body: `agentId` = login `permittedPolicy` (sent as received, a string), `name` = `name`, `userName` = `username`, `emailId` = current email, `mobileNo` = current mobile, `irdaCode` / `notificationFlag` only when known (saved this session), `wishToUpdateExisitngValue: true`, with the edited field replaced. Fields with no known value are **omitted**, never sent as placeholders; `displayName` and `passWord` are never sent.
+
+Example (email update): `{"agentId":"ABC0010941","wishToUpdateExisitngValue":true,"mobileNo":"9999999","emailId":"new.agent@example.com","name":"N Somasekhar Reddy","userName":"aaaa@yahoo.com"}`
+
+- **Success** only when `Status` is `"1"`; otherwise the backend `Message` is shown and the edit stays open. HTTP 200 alone is not success.
+- **After success:** the backend message is shown and the new value is recorded in the session (`profileUpdates`), so it stays after a page refresh. Nothing is changed before the backend confirms. A new sign-in starts again from the login response.
+- **One update at a time:** each body carries the other current values, so while one update runs the other Update buttons are disabled. Duplicate clicks send one request.
+- **Confirmation** before email, mobile and IRDA updates (the mobile one notes that the mobile number is used to sign in). Notification updates apply directly.
+- **Validation:** email format; mobile 10 digits starting 6 to 9; IRDA code not empty; notification code not empty; an unchanged value is not sent.
+- **No agent code at sign-in:** a warning is shown and every Edit / Update is disabled.
+
+### Mapped underwriters
+An agent can have several underwriter mappings, but the login response contains only one `uwName` and no mapping data (`uwMapId`, `uwid`, `uwAgentCode`, status). Those came from `fetchAgentProfile`. The section therefore shows "Underwriter mappings are not available", and mapping edit (`editAgentTagToInsurer`) is disabled until a data source is specified. No rows are derived or fabricated.
 
 ### Tests run (local stub)
 | Scenario | Result |
 |---|---|
-| Profile load | skeleton, then `POST fetchAgentProfile {"userName":"aaaa@yahoo.com"}` with Bearer; password value in the response never appears on the page |
-| Email: invalid, unchanged, `Status 0`, success | field errors; backend message with edit kept open; body with only `emailId` changed; refetch with agentId; new value shown |
-| Mobile: invalid, HTTP 500, success | field error; error toast; `mobileNo` changed only |
-| IRDA: empty, slow success | field error; while in flight the notification Update is disabled, mapping Edit is not |
-| Notification: `Status 0`, success | message shown; `notificationFlag: "1"` (string) |
-| Call count | each action called only its own API |
-| Mapping edit | master `policyStr=-1` loaded once; `Status 0` keeps the dialog open; invalid status rejected; body `{"agentId":"<irdaCode>","uwid":"14","uwAgentCode":"ISBS5352","uwActiveStatus":"0","uwMapId":5444}`; row refreshed |
-| Mapping whose underwriter is not in the master | current value kept and labelled |
-| Leave during an update, come back | update completed, new value shown |
-| Refresh fails after a successful update | warning; saved value kept |
-| Profile `FAILURE`; agentId 0; HTTP 401 | error + Retry; warning and editing disabled; signed out |
-| Mobile | no page overflow |
+| Open profile | 0 API requests; no loading state; values from the login response; IRDA code and notification "Not provided at sign-in" |
+| Read-only rows | Agent name, Agent code, Underwriter, Policies have no Edit |
+| Email: invalid, unchanged, `Status 0` | field errors / 0 calls; backend message, edit kept, value unchanged |
+| Email success | "Updating" while in flight, other Updates disabled; backend message; new value shown; body as above with Bearer |
+| Mobile: HTTP 500, success | safe error; then success with only `mobileNo` changed |
+| IRDA: empty, success | field error; "will be set to" confirmation; `irdaCode` sent |
+| Notification: `Status 0`, success with double click | message, unchanged; 1 request, `notificationFlag: "1"` plus the saved IRDA code |
+| Page reload | saved values kept; no password in browser storage |
+| Whole run | `fetchAgentProfile` called 0 times; only the four update APIs called |
+| HTTP 401 on update | signed out, "Your session has expired" |
+| Sign in again | values from the new login response |
+| Mobile 390px | no overflow |
 
 ### Not confirmed: backend team
-1. **agentId for fetchAgentProfile.** The login response has no agentId. Can the profile be fetched by `userName` alone (as now), or should the login return agentId? Is `userName` the login `username`?
-2. **Fetch body shape.** Are the nested `agentProfileDetails` and `agentUWMapping` objects required in the request? They are not sent.
-3. **Unchanged fields in updates.** Currently the current values are sent (nulls as null). Are any required, ignored or harmful? Is `userName` (null in the profile) needed?
-4. **`passWord`.** Never sent. Is it required by any update?
-5. **`wishToUpdateExisitngValue`.** Meaning? `true` is sent, as in the samples.
+1. **agentId type.** The update samples use a number (`14539`); the portal sends the login `permittedPolicy` string (e.g. `"ABC0010941"`), as instructed. Does the backend accept it?
+2. **Omitted fields.** `irdaCode`, `notificationFlag` and `displayName` are not in the login response and are omitted unless known. Does the backend keep the stored values for omitted fields, or overwrite them with null?
+3. **Login response.** Can it include IRDA code, notification flag, display name and the underwriter mappings (or should the profile show them as unavailable)?
+4. **Updated values at the next sign-in.** Will the login response return the updated email / mobile? (The mobile number is also the sign-in ID.)
+5. **`wishToUpdateExisitngValue`** meaning; `true` is sent, as in the samples.
 6. **notificationFlag values** and their descriptions.
-7. **editAgentTagToInsurer `agentId`.** The profile IRDA code is sent (the sample value matches it). Is it the IRDA code, the agent code, or another ID? Are `uwid` and `uwActiveStatus` strings (as sent) or numbers? What do the status values mean?
+7. **Underwriter mappings source** for display and for `editAgentTagToInsurer` (uwMapId, uwid, uwAgentCode, status), and that API's `agentId` meaning.
+
+### Forgot password
+Superseded by section 11.
 
 ## 11. Forgot password and reset password
 

@@ -8,7 +8,7 @@ import { useData } from '../services/store';
 import { clearPersisted } from '../lib/persist';
 import { useModal } from '../components/ui/overlays';
 import { config } from '../config/env';
-import { clearAuth, isTokenExpired, loadAuth, saveAuth, tokenExpiry, type AgentPolicy, type AuthSession } from '../services/auth';
+import { clearAuth, isTokenExpired, loadAuth, saveAuth, tokenExpiry, type AgentPolicy, type AuthSession, type ProfileUpdates } from '../services/auth';
 import { setAuthHooks } from '../services/http';
 import { clearAgentPolicyCache } from '../services/agentPolicies';
 import { clearPolicyLimits } from '../services/policyLimits';
@@ -17,7 +17,6 @@ import { clearClaimDetails } from '../services/claimsApi';
 import { clearClaimSections } from '../services/claimSectionsApi';
 import { clearAgentMis } from '../services/agentMisApi';
 import { clearHospitalMasters } from '../services/hospitalsApi';
-import { clearAgentProfile } from '../services/agentProfileApi';
 import { clearEcardPdfs } from '../services/ecardDownload';
 
 /** True when sign-in goes through the backend login API (VITE_DATA_SOURCE=api). Mock mode keeps the demo roles. */
@@ -36,6 +35,8 @@ interface SessionCtx {
   policies: AgentPolicy[];
   /** Account details from the login response (null in mock mode). Never contains the token. */
   account: AuthSession['user'] | null;
+  /** Records profile values the backend confirmed as updated, so the session reflects them (API mode). */
+  recordProfileUpdate: (patch: ProfileUpdates) => void;
   logout: () => void;
   toggleTheme: () => void;
   toggleCollapsed: () => void;
@@ -86,11 +87,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback((r: RoleId) => { clearPersisted(); sessionStorage.setItem(KEY, r); setRole(r); nav('/dashboard'); }, [nav]);
   const signIn = useCallback((s: AuthSession) => {
-    clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); clearFamilyEcards(); clearClaimDetails(); clearClaimSections(); clearAgentMis(); clearHospitalMasters(); clearAgentProfile(); clearEcardPdfs(); saveAuth(s); expiring.current = false;
+    clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); clearFamilyEcards(); clearClaimDetails(); clearClaimSections(); clearAgentMis(); clearHospitalMasters(); clearEcardPdfs(); saveAuth(s); expiring.current = false;
     sessionStorage.setItem(KEY, s.role); setAuth(s); setRole(s.role); nav('/dashboard');
   }, [nav]);
   /** Clears every trace of the signed-in session: token, account, policy master data, cached API data and screen state. */
-  const endSession = useCallback(() => { clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); clearFamilyEcards(); clearClaimDetails(); clearClaimSections(); clearAgentMis(); clearHospitalMasters(); clearAgentProfile(); clearEcardPdfs(); clearAuth(); sessionStorage.removeItem(KEY); setAuth(null); setRole(null); }, []);
+  const recordProfileUpdate = useCallback((patch: ProfileUpdates) => {
+    setAuth(a => {
+      if (!a) return a;
+      const next = { ...a, user: { ...a.user, profileUpdates: { ...a.user.profileUpdates, ...patch } } };
+      saveAuth(next);
+      return next;
+    });
+  }, []);
+  const endSession = useCallback(() => { clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); clearFamilyEcards(); clearClaimDetails(); clearClaimSections(); clearAgentMis(); clearHospitalMasters(); clearEcardPdfs(); clearAuth(); sessionStorage.removeItem(KEY); setAuth(null); setRole(null); }, []);
   const logout = useCallback(() => guard(() => { endSession(); nav('/login'); }), [guard, nav, endSession]);
 
   /** One path for an expired or rejected token: clear the session once and return to sign-in. */
@@ -128,14 +137,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SessionCtx>(() => ({
     role, theme, collapsed, login, signIn, logout, dirty, go,
     user: !role ? null : auth ? { name: auth.user.name || auth.user.username || 'Agent', org: auth.user.uwName ?? '', code: '', id: auth.user.username ?? undefined } : USERS[role],
-    policies: auth?.policies ?? [], account: auth?.user ?? null,
+    policies: auth?.policies ?? [], account: auth?.user ?? null, recordProfileUpdate,
     toggleTheme: () => setTheme(t => (t === 'dark' ? 'light' : 'dark')),
     toggleCollapsed: () => setCollapsed(c => !c),
     allowed: id => !!role && !!PERMS[role]?.[id]?.includes('access'),
     can: (id, r) => !!role && !!PERMS[role]?.[id]?.includes(r),
   // PERMS is a live binding that changes when an admin saves; useData() re-renders this provider.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [role, auth, theme, collapsed, login, signIn, logout, go, PERMS]);
+  }), [role, auth, theme, collapsed, login, signIn, logout, go, recordProfileUpdate, PERMS]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -1,23 +1,25 @@
 /*
- * Agent profile (agent, API mode). All paths under {base}/agentServices.
+ * Agent profile updates (agent, API mode). All paths under {base}/agentServices.
  *
- *   POST fetchAgentProfile          { userName, agentId? }                     profile + underwriter mappings
- *   POST agentEmailUpdate           profile details with the new emailId       { Status, Message }
- *   POST agentMobileUpdate          profile details with the new mobileNo
- *   POST agentNotificationUpdate    profile details with the new notificationFlag
- *   POST agentIRDACodeUpdate        profile details with the new irdaCode
- *   POST editAgentTagToInsurer      { agentId, uwid, uwAgentCode, uwActiveStatus, uwMapId }
- *   GET  underwriters?policyStr=-1  full underwriter master (shared loader with hospital search)
+ * The profile is displayed from the Login API response kept in the session; fetchAgentProfile is NOT called
+ * (project owner's instruction). Only the update APIs are used, each when the agent saves its field:
  *
- * Passwords: `passWord` is never sent, never stored in UI state and never shown. The Swagger placeholder
- * values ("string", 0) of the samples are never sent.
+ *   POST agentEmailUpdate           profile body with the new emailId            { Status, Message }
+ *   POST agentMobileUpdate          profile body with the new mobileNo
+ *   POST agentNotificationUpdate    profile body with the new notificationFlag
+ *   POST agentIRDACodeUpdate        profile body with the new irdaCode
+ *   POST editAgentTagToInsurer      { agentId, uwid, uwAgentCode, uwActiveStatus, uwMapId }  (no data source yet)
+ *
+ * Update body values come from the login response (project owner's mapping):
+ *   agentId = permittedPolicy (sent as received, a string), emailId = username (or the email saved this
+ *   session), mobileNo = mobileNumber, name = name, userName = username. irdaCode and notificationFlag are
+ *   sent only once saved in this session; the login response has no such fields, nor displayName, so those
+ *   are omitted rather than guessed. passWord is never sent and Swagger placeholder values are never sent.
  */
 import { ApiError, apiRequest } from './http';
-import { underwritersLoader } from './hospitalsApi';
-import { createKeyedLoader } from '../lib/keyedLoader';
+import type { AuthSession } from './auth';
 
 export const PROFILE_PATHS = {
-  fetch: '/agentServices/fetchAgentProfile',
   email: '/agentServices/agentEmailUpdate',
   mobile: '/agentServices/agentMobileUpdate',
   notification: '/agentServices/agentNotificationUpdate',
@@ -25,27 +27,39 @@ export const PROFILE_PATHS = {
   tagInsurer: '/agentServices/editAgentTagToInsurer',
 } as const;
 
-export interface ApiResponse<T> { status: string; message: string; data: T }
 export interface UpdateApiResponse { Status: string; Message: string }
 
-/** Profile details as the API returns them. passWord is part of the contract but is dropped on read. */
-export interface AgentProfileDetails {
-  agentId: number; irdaCode: string | null; mobileNo: string | null; displayName: string | null; notificationFlag: string | null;
-  emailId: string | null; passWord?: string | null; name: string | null; userName: string | null; wishToUpdateExisitngValue: boolean | null;
+/** The agent's profile as known to the portal: login values, overlaid by values saved this session. */
+export interface AgentProfileView {
+  /** Login `permittedPolicy`, used as the agentId of the update APIs. */
+  agentId: string | null;
+  name: string | null;
+  userName: string | null;
+  emailId: string | null;
+  mobileNo: string | null;
+  uwName: string | null;
+  irdaCode: string | null;
+  notificationFlag: string | null;
 }
-export interface AgentUnderwriterMapping { uwid: number | string | null; uwAgentCode: string | null; underwriterName: string | null; uwActiveStatus: number | string | null; uwMapId: number | null }
-export interface AgentProfile { agentProfileDetails: AgentProfileDetails; agentUWMapping: AgentUnderwriterMapping[]; userName: string | null; agentId: number }
+export type EditableProfileField = 'emailId' | 'mobileNo' | 'irdaCode' | 'notificationFlag';
 
-/** What the screen keeps: the details without passWord. */
-export type ProfileDetails = Omit<AgentProfileDetails, 'passWord'>;
-export interface ProfileView { details: ProfileDetails; mappings: AgentUnderwriterMapping[] }
+const clean = (x: string | null | undefined) => (typeof x === 'string' && x.trim() ? x.trim() : null);
 
-/** fetchAgentProfile request. agentId is sent only when known (the login response does not include it). */
-export interface FetchAgentProfileRequest { userName: string; agentId?: number }
+export function profileFromLogin(user: AuthSession['user'] | null): AgentProfileView {
+  const up = user?.profileUpdates ?? {};
+  return {
+    agentId: clean(user?.permittedPolicy), name: clean(user?.name), userName: clean(user?.username),
+    emailId: clean(up.emailId) ?? clean(user?.username), mobileNo: clean(up.mobileNo) ?? clean(user?.mobileNumber),
+    uwName: clean(user?.uwName), irdaCode: clean(up.irdaCode), notificationFlag: clean(up.notificationFlag),
+  };
+}
 
-/** Profile update request: every non-password detail field (current values), with one field changed. */
-export type AgentProfileUpdateRequest = ProfileDetails;
-export interface EditAgentTagRequest { agentId: string; uwid: string; uwAgentCode: string; uwActiveStatus: string; uwMapId: number }
+/** Profile update request. Fields with no known value are omitted; passWord and displayName are never sent. */
+export interface AgentProfileUpdateRequest {
+  agentId: string;
+  irdaCode?: string; mobileNo?: string; notificationFlag?: string; emailId?: string; name?: string; userName?: string;
+  wishToUpdateExisitngValue: boolean;
+}
 
 /**
  * Sent as in every update sample (`true`). Its meaning has not been confirmed by the backend.
@@ -53,32 +67,19 @@ export interface EditAgentTagRequest { agentId: string; uwid: string; uwAgentCod
  */
 export const WISH_TO_UPDATE_EXISTING_VALUE = true;
 
-const str = (x: unknown): string | null => (typeof x === 'string' ? x : typeof x === 'number' && Number.isFinite(x) ? String(x) : null);
+/** Update body: the known current values, with exactly one field replaced. Null when there is no agentId. */
+export function profileUpdateBody(p: AgentProfileView, field: EditableProfileField, value: string): AgentProfileUpdateRequest | null {
+  if (!p.agentId) return null;
+  const body: AgentProfileUpdateRequest = { agentId: p.agentId, wishToUpdateExisitngValue: WISH_TO_UPDATE_EXISTING_VALUE };
+  for (const k of ['irdaCode', 'mobileNo', 'notificationFlag', 'emailId', 'name', 'userName'] as const) {
+    const v = p[k];
+    if (v !== null) body[k] = v;
+  }
+  body[field] = value;
+  return body;
+}
+
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
-
-function toDetails(d: Record<string, unknown>): ProfileDetails {
-  const id = typeof d.agentId === 'number' ? d.agentId : Number(d.agentId);
-  return {
-    agentId: Number.isFinite(id) ? id : 0, irdaCode: str(d.irdaCode), mobileNo: str(d.mobileNo), displayName: str(d.displayName),
-    notificationFlag: str(d.notificationFlag), emailId: str(d.emailId), name: str(d.name), userName: str(d.userName),
-    wishToUpdateExisitngValue: typeof d.wishToUpdateExisitngValue === 'boolean' ? d.wishToUpdateExisitngValue : null,
-  }; // passWord is deliberately not copied
-}
-
-export async function fetchAgentProfile(req: FetchAgentProfileRequest): Promise<ProfileView> {
-  const res = await apiRequest<unknown>('POST', PROFILE_PATHS.fetch, { body: req, accept: '*/*' });
-  const r = isObj(res) ? res : null;
-  const msg = r && typeof r.message === 'string' && r.message.trim() ? r.message : '';
-  if (!r || r.status !== 'SUCCESS') throw new ApiError(200, msg || 'Your profile could not be loaded. Please try again.', null);
-  const ap = isObj(r.data) && isObj(r.data.agentProfile) ? r.data.agentProfile : null;
-  if (!ap || !isObj(ap.agentProfileDetails)) throw new ApiError(200, 'The server returned your profile in an unexpected format. Please try again later.', null);
-  const mappings = Array.isArray(ap.agentUWMapping) ? ap.agentUWMapping.filter(isObj).map(m => ({
-    uwid: typeof m.uwid === 'number' || typeof m.uwid === 'string' ? m.uwid : null, uwAgentCode: str(m.uwAgentCode), underwriterName: str(m.underwriterName),
-    uwActiveStatus: typeof m.uwActiveStatus === 'number' || typeof m.uwActiveStatus === 'string' ? m.uwActiveStatus : null,
-    uwMapId: typeof m.uwMapId === 'number' ? m.uwMapId : Number.isFinite(Number(m.uwMapId)) && m.uwMapId !== null && m.uwMapId !== '' ? Number(m.uwMapId) : null,
-  })) : [];
-  return { details: toDetails(ap.agentProfileDetails), mappings };
-}
 
 /** Success only when the application-level Status is "1"; otherwise the backend Message is shown. */
 async function postUpdate(path: string, body: unknown, what: string): Promise<string> {
@@ -89,33 +90,14 @@ async function postUpdate(path: string, body: unknown, what: string): Promise<st
   return message || `${what[0].toUpperCase()}${what.slice(1)} updated.`;
 }
 
-/** Update body: the current details (no password), with exactly one field replaced. */
-export const profileUpdateBody = (d: ProfileDetails, change: Partial<Pick<ProfileDetails, 'emailId' | 'mobileNo' | 'notificationFlag' | 'irdaCode'>>): AgentProfileUpdateRequest =>
-  ({ ...d, wishToUpdateExisitngValue: WISH_TO_UPDATE_EXISTING_VALUE, ...change });
-
 export const updateAgentEmail = (req: AgentProfileUpdateRequest) => postUpdate(PROFILE_PATHS.email, req, 'email address');
 export const updateAgentMobile = (req: AgentProfileUpdateRequest) => postUpdate(PROFILE_PATHS.mobile, req, 'mobile number');
 export const updateAgentNotification = (req: AgentProfileUpdateRequest) => postUpdate(PROFILE_PATHS.notification, req, 'notification setting');
 export const updateAgentIRDACode = (req: AgentProfileUpdateRequest) => postUpdate(PROFILE_PATHS.irda, req, 'IRDA code');
-export const editAgentTagToInsurer = (req: EditAgentTagRequest) => postUpdate(PROFILE_PATHS.tagInsurer, req, 'underwriter mapping');
-
-/** Full underwriter master (policyStr=-1), cached for the session; shared with hospital search's loader. */
-export const ALL_UNDERWRITERS = '-1';
-export const fetchAllUnderwriters = () => underwritersLoader.load(ALL_UNDERWRITERS);
 
 /**
- * The login response carries no agentId, so the first fetch sends userName only. The agentId the profile
- * returns (agentProfileDetails.agentId) is then remembered and sent with later fetches, matching the sample.
+ * Underwriter mapping edit. Not used by the screen yet: it needs each mapping's uwMapId, uwid, uwAgentCode and
+ * status, which the login response does not contain (they came from fetchAgentProfile, which is no longer called).
  */
-const knownAgentId = new Map<string, number>();
-export const fetchAgentProfileRequest = (userName: string): FetchAgentProfileRequest => {
-  const id = knownAgentId.get(userName);
-  return id ? { userName, agentId: id } : { userName };
-};
-
-/** Profile cache per username, so returning to the screen does not refetch. Cleared at sign-in and sign-out. */
-export const profileLoader = createKeyedLoader((userName: string) => fetchAgentProfile(fetchAgentProfileRequest(userName)).then(p => {
-  if (p.details.agentId > 0) knownAgentId.set(userName, p.details.agentId);
-  return p;
-}));
-export const clearAgentProfile = () => { profileLoader.clear(); knownAgentId.clear(); };
+export interface EditAgentTagRequest { agentId: string; uwid: string; uwAgentCode: string; uwActiveStatus: string; uwMapId: number }
+export const editAgentTagToInsurer = (req: EditAgentTagRequest) => postUpdate(PROFILE_PATHS.tagInsurer, req, 'underwriter mapping');

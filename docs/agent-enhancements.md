@@ -265,3 +265,61 @@ The sign-in page is shared by every role, so these changes apply to all users.
   - new-device and suspicious-login notifications
   - session list and invalidation
 - **Security sign-off:** confirmation from security that remembering the mobile number is allowed.
+
+## Page 7: Policies (done)
+These changes apply to the Retail Agent only. Other roles keep the original search and the "Export list" button. Logic is in `services/policies.ts`.
+
+### Expiry intelligence (8.1)
+- **Tiles:** expiring in 0 to 7, 8 to 15, 16 to 30 and 31 to 60 days, plus Already expired. They are based on the policy end date counted from the app's "today".
+- **Window rule:**
+  - The windows are **exclusive**: each policy is counted in one window only, and the tiles print the exact day ranges.
+  - The spec leaves cumulative versus exclusive to the business. **Please confirm**; it is one constant (`EXPIRY_BUCKETS`) to change.
+- **Expired:** the policy's `expired` flag or an end date before today. It is kept apart from the upcoming windows.
+- **Selecting a tile:** it filters the policy list on top of the existing selectors. "Clear expiry filter" and an empty-window message are included.
+- **Not built:** renewal follow-up completed and pending, because follow-up state is not tracked.
+- **Current data:** the agent's policies end in 2027, so every tile currently shows 0. The window boundaries were checked separately (days -1, 0, 7, 8, 15, 16, 30, 31, 60 and 61 each land in exactly one window or none).
+
+### Member coverage summary (8.2)
+A new "Members and coverage" section inside each policy card shows:
+- **Counts:** insured members, primary insured (relationship `SELF`, as returned) and dependants.
+- **Relationship split:** a chip per relationship.
+- **Member table:** each row has E-card and Claims actions.
+  - **E-card** opens E-cards showing that member, with the policy kept.
+  - **Claims** opens Claims searched by the member's GH card and policy.
+- **Scope:** only the agent's role-scoped member records are used.
+- **Not built:** active and inactive members, unavailable e-cards, and recently added or removed members. There is no member status, no e-card status and no removal date.
+
+### Export improvements (8.3)
+An export scope selector next to Export offers:
+
+| Scope | What it contains |
+|---|---|
+| Policies in view | the current filters |
+| Selected policies | only ticked policies; disabled when none are ticked |
+| With member summary | one row per member, with authorised member fields only |
+| Expiring within 60 days | each policy's day count and window |
+
+- Every file ends with the scope, the applied filters and the export date.
+- The existing CSV preview and download step is reused, so nothing reports success before the file is produced.
+- **Not built:** the renewal follow-up report (no follow-up data) and background export (no server export).
+
+### Policy activity dashboard (8.4): proposed, not built
+The spec asks for the metrics to be confirmed first. These can be computed from existing policy data:
+1. **Active policies:** count by status (Active, Expired, Upcoming), using the `active` / `expired` flags and the start date.
+2. **Sum insured in force:** the total `si` of active policies.
+3. **Net premium in force:** the total `net` of active policies, split by insurer.
+4. **Lives covered:** the total `lives` of active policies.
+5. **Policies by type:** count by `ptype` (Floater, Super top-up and so on).
+
+Each would filter the policy list when selected. None repeats the 8.1 expiry tiles. **Awaiting approval.**
+
+### Backend dependencies (page 7)
+- **Renewal follow-up:** status (pending or completed, with date and owner) per policy.
+- **Member records:**
+  - member status (active or inactive)
+  - e-card availability
+  - addition and removal dates
+- **Server-side export:** export with progress, for large exports.
+- **Business confirmation:**
+  - exclusive versus cumulative expiry windows
+  - the 8.4 metrics

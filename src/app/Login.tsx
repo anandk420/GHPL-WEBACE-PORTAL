@@ -1,39 +1,51 @@
 /* Sign-in screen, built on the `.lg` login styles. Demo roles fill in the registered mobile number. */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ROLES } from '../data/mock';
 import type { RoleId } from '../data/types';
 import { apiAuth, useSession } from '../auth/session';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { clearAuth, loginApi, LoginError } from '../services/auth';
-import { Icon, Logo } from '../components/ui/Icon';
+import { Icon } from '../components/ui/Icon';
 import { useBusy } from '../lib/useAsync';
 import { simulate } from '../services/http';
 import { ModalBody, ModalFoot, useModal } from '../components/ui/overlays';
-import { LOGIN_NOTICE, SUPPORT } from '../config/support';
+import { LOGIN_NOTICE, SIGN_IN_HELP, SUPPORT } from '../config/support';
 
-const VIG = [
-  { c: 'v1', icon: 'check', bg: 'linear-gradient(135deg,#0F766E,#2DD4BF)', s: 'Claim approved', b: '₹68,140' },
-  { c: 'v2', icon: 'card', bg: 'linear-gradient(135deg,#0E7490,#0EA5E9)', s: 'E-card ready', b: '4 family members' },
-  { c: 'v3', icon: 'hospital', bg: 'linear-gradient(135deg,#4F46E5,#7C8CF8)', s: 'Cashless network', b: '7,400+ hospitals' },
-  { c: 'v4', icon: 'clock', bg: 'linear-gradient(135deg,#B45309,#F5A524)', s: 'Pre-auth answered', b: 'in 3.4 hours' },
-  { c: 'v5', icon: 'shield', bg: 'linear-gradient(135deg,#0F766E,#65A30D)', s: 'Policy renewed', b: 'Family Medicare' },
-];
+/** Company logo for the sign-in page (URL supplied by Good Health). */
+export const LOGIN_LOGO_URL = 'https://goodhealthtpa.com/wp-content/uploads/2019/06/Logo.png';
+export function LoginLogo() {
+  return <span className="lg-logo"><img src={LOGIN_LOGO_URL} alt="Good Health Insurance TPA Ltd." /></span>;
+}
 
-/** "Remember my mobile number" (spec 7.1): only the identifier is kept, and only when the user opts in. Never the password. */
-const REMEMBER = 'gh-remember-id';
-const remembered = () => { try { return localStorage.getItem(REMEMBER) ?? ''; } catch { return ''; } };
+/** The "Remember my mobile number" option was removed: clear a number an earlier version may have stored. */
+const OLD_REMEMBER_KEY = 'gh-remember-id';
+
+const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`;
 
 function SignInHelp({ close, title }: { close: () => void; title: 'help' | 'reset' }) {
+  if (title === 'help') return (
+    <>
+      <ModalBody>
+        <div className="grid" style={{ gap: 12 }}>
+          {([['Customer Care Help Line', SIGN_IN_HELP.customerCare], ['Senior Citizen', SIGN_IN_HELP.seniorCitizen]] as const).map(([h, nums]) => (
+            <section key={h} className="card lg-help" style={{ boxShadow: 'none' }} aria-label={h}><div className="card-b">
+              <h3>{h}</h3>
+              <div className="row wrap" style={{ gap: '6px 18px' }}>{nums.map(n => <a key={n} className="row gap8 lg-help-v" href={tel(n)}><Icon name="phone" /> {n}</a>)}</div>
+            </div></section>
+          ))}
+          <section className="card lg-help" style={{ boxShadow: 'none' }} aria-label="E-Mail"><div className="card-b">
+            <h3>E-Mail</h3>
+            <a className="row gap8 lg-help-v" href={`mailto:${SIGN_IN_HELP.email}`}><Icon name="mail" /> <span style={{ overflowWrap: 'anywhere' }}>{SIGN_IN_HELP.email}</span></a>
+          </div></section>
+        </div>
+      </ModalBody>
+      <ModalFoot><button className="btn pri" onClick={close}>Close</button></ModalFoot>
+    </>
+  );
   return (
     <>
       <ModalBody>
-        {title === 'reset'
-          ? <p style={{ marginTop: 0 }}>Online password reset is not available in this portal yet. Contact Good Health support to reset your password. Support will verify your identity before making any change.</p>
-          : <ul style={{ margin: '0 0 12px', paddingLeft: 18, display: 'grid', gap: 6 }}>
-              <li>Sign in with the 10-digit mobile number registered with Good Health, without +91 or a leading 0.</li>
-              <li>Passwords are case-sensitive. Check that Caps Lock is off.</li>
-              <li>To change your registered mobile number, sign in and use My profile, or contact support.</li>
-            </ul>}
+        <p style={{ marginTop: 0 }}>Online password reset is not available in this portal yet. Contact Good Health support to reset your password. Support will verify your identity before making any change.</p>
         <div className="card" style={{ boxShadow: 'none' }}><div className="card-b grid" style={{ gap: 10 }}>
           <b>Contact support</b>
           <a className="row gap8" href={`tel:${SUPPORT.phone.replace(/\s/g, '')}`}><Icon name="phone" /> {SUPPORT.phone}</a>
@@ -46,20 +58,25 @@ function SignInHelp({ close, title }: { close: () => void; title: 'help' | 'rese
   );
 }
 
+/** Company introduction: the left-hand panel on wide screens, and below the sign-in card on narrow ones. */
+function LoginIntro({ className, heading: H }: { className: string; heading: 'h1' | 'h2' }) {
+  return (
+    <div className={className}>
+      <H className="lg-h">Welcome to Good Health Insurance TPA Ltd.</H>
+      <p className="lg-p">Established in 2003, Good Health Insurance TPA Ltd. (GHITL) is one of India's earliest Third Party Administrators (TPAs), providing comprehensive health insurance and healthcare administration services.</p>
+      <p className="lg-p">With expertise across Retail, Group &amp; Corporate Health Insurance, Ayushman Bharat, Government Schemes, Travel Insurance, Pre-Policy Medical Check-ups and Wellness Programs, we are committed to delivering seamless and reliable services.</p>
+      <p className="lg-tagline">Your Health. Our Commitment.</p>
+    </div>
+  );
+}
+
 /** Left-hand brand panel of the sign-in screens (also used by Forgot / Reset password). */
 export function LoginArt() {
   return (
-    <div className="lg-art" aria-hidden="true">
-      <div className="blob a" /><div className="blob b" /><div className="blob c" />
-      <div className="lg-brand"><Logo /><b>Good Health TPA</b></div>
-      <h1 className="lg-h">Health cover, <span>simply managed.</span></h1>
-      <p className="lg-p">Policies, e-cards, claims and network hospitals for members, employers, hospitals, insurers and intermediaries, in one place.</p>
-      <div className="vig">
-        {VIG.map(x => (
-          <div key={x.c} className={`vc ${x.c}`}><div className="vi" style={{ background: x.bg }}><Icon name={x.icon} size="l" /></div><div><small>{x.s}</small><b>{x.b}</b></div></div>
-        ))}
-      </div>
-      <div className="audience">{ROLES.map(r => <span key={r.id}><Icon name={r.icon} /> {r.label}</span>)}</div>
+    <div className="lg-art">
+      <div className="blob a" aria-hidden="true" /><div className="blob b" aria-hidden="true" /><div className="blob c" aria-hidden="true" />
+      <div className="lg-brand"><LoginLogo /></div>
+      <LoginIntro className="lg-intro" heading="h1" />
     </div>
   );
 }
@@ -69,8 +86,8 @@ export function Login() {
   const expired = !!(useLocation().state as { expired?: boolean } | null)?.expired;
   const modal = useModal();
   const navigate = useNavigate();
-  const [mobile, setMobile] = useState(remembered);
-  const [remember, setRemember] = useState(() => !!remembered());
+  const [mobile, setMobile] = useState('');
+  useEffect(() => { try { localStorage.removeItem(OLD_REMEMBER_KEY); } catch { /* storage unavailable */ } }, []);
   const [caps, setCaps] = useState(false);
   const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
@@ -87,14 +104,12 @@ export function Login() {
     if (!pw) e2.p = 'Enter your password.';
     setErr(e2);
     if (e2.m || e2.p) return;
-    const keepId = () => { try { if (remember) localStorage.setItem(REMEMBER, mobile); else localStorage.removeItem(REMEMBER); } catch { /* storage unavailable */ } };
     if (apiAuth) {
       // Login API: no stale session survives a new attempt; only a successful response creates one.
       clearAuth();
       try {
         const session = await run(() => loginApi(mobile, pw));
         setPw('');
-        keepId();
         signIn(session);
       } catch (e2) {
         setErr({ f: e2 instanceof LoginError ? e2.message : 'Sign-in failed. Please try again.' });
@@ -110,7 +125,6 @@ export function Login() {
     const r = ROLES.find(x => x.mobile === mobile);
     // Generic message: never reveal whether the mobile number is registered.
     if (!r) { setErr({ f: 'The mobile number or password is incorrect. Check both and try again.' }); return; }
-    keepId();
     login(r.id);
   };
 
@@ -118,7 +132,7 @@ export function Login() {
     <div className="lg">
       <LoginArt />
       <div className="lg-form">
-        <div className="lg-mhead"><Logo /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
+        <div className="lg-mhead"><LoginLogo /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">
           {LOGIN_NOTICE.text && <div className={`alert ${LOGIN_NOTICE.level} mb16`} role="status"><Icon name="info" /><div>{LOGIN_NOTICE.text}</div></div>}
           {expired && !err.f && <div className="alert warn mb16" role="status"><Icon name="clock" /><div>Your session has expired. Please sign in again.</div></div>}
@@ -143,7 +157,6 @@ export function Login() {
               <div id="lp-caps" role="status" aria-live="polite">{caps && <div className="small" style={{ color: 'var(--warn)', fontWeight: 600, marginTop: 6 }}><Icon name="alert" /> Caps Lock is on</div>}</div>
               <div className="ferr" id="lp-e" role="alert">{err.p}</div>
             </div>
-            <label className="chk"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} /> Remember my mobile number on this device</label>
             {err.f && <div className="alert err" role="alert"><Icon name="alert" /><div>{err.f}</div></div>}
             <button className={`btn pri lg-btn ${busy ? 'busy' : ''}`} type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
           </form>
@@ -156,13 +169,14 @@ export function Login() {
             </div>
           </div>}
         </div>
+        <LoginIntro className="lg-intro-m" heading="h2" />
         <div className="lg-foot">
           <div className="row wrap" style={{ justifyContent: 'center', gap: 4 }}>
             <button className="linkbtn" type="button" onClick={() => (apiAuth ? navigate('/forgot-password', { state: { mobile } }) : modal.open({ title: 'Forgot password?', render: close => <SignInHelp title="reset" close={close} /> }))}>Forgot password?</button>
             <span aria-hidden="true">·</span>
             <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Help signing in', render: close => <SignInHelp title="help" close={close} /> })}>Help signing in</button>
           </div>
-          <div>© 2026 Good Health Insurance TPA Ltd. Prototype with fictional data.</div>
+          <div>© 2026 Good Health Insurance TPA Ltd.</div>
         </div>
       </div>
     </div>

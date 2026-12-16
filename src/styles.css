@@ -368,6 +368,25 @@ body.collapsed .sb-user>div:not(.avatar){display:none}body.collapsed .sb-user{ju
 .lg-foot{display:flex;flex-direction:column;gap:8px;align-items:center;font-size:12px;color:var(--text-3);text-align:center;max-width:410px}
 .linkbtn{background:none;border:0;color:var(--link);font-weight:600;cursor:pointer;padding:4px;font-size:13px}
 .lg-mhead{display:none}
+/* Sign-in: company logo (on a white plate so it stays visible on light, dark and gradient backgrounds) and introduction */
+.lg-logo{display:inline-flex;align-items:center;background:#fff;border-radius:14px;padding:8px 14px;box-shadow:0 1px 3px rgba(15,23,42,.08);max-width:100%}
+.lg-logo img{display:block;height:48px;width:auto;max-width:100%;object-fit:contain}
+.lg-intro{margin:auto 0;max-width:560px;padding:32px 0}
+.lg-intro .lg-h{font-size:40px;line-height:48px;margin:0 0 20px}
+.lg-intro .lg-p{max-width:540px;margin:0 0 16px;line-height:29px}
+.lg-tagline{display:inline-block;margin:12px 0 0;padding:10px 16px;border-left:4px solid var(--primary);border-radius:0 12px 12px 0;background:rgba(255,255,255,.6);font-family:var(--display);font-size:20px;line-height:28px;font-weight:800;color:var(--text)}
+:root[data-theme="dark"] .lg-tagline{background:rgba(255,255,255,.08)}
+.lg-intro-m{display:none}
+.lg-help h3{margin:0 0 8px;font-size:14px;line-height:20px}
+.lg-help-v{font-size:16px;font-weight:600;letter-spacing:.01em}
+@media (max-width:1100px){.lg-intro .lg-h{font-size:34px;line-height:42px}}
+@media (max-width:820px){
+  .lg-mhead .lg-logo img{height:40px}
+  .lg-intro-m{display:block;margin:4px 16px 0;padding:20px;background:var(--surface-2,var(--bg));border:1px solid var(--border);border-radius:20px}
+  .lg-intro-m .lg-h{font-size:22px;line-height:29px;margin:0 0 12px}
+  .lg-intro-m .lg-p{font-size:15px;line-height:24px;margin:0 0 12px}
+  .lg-intro-m .lg-tagline{font-size:17px;line-height:24px;margin-top:4px}
+}
 @media (max-width:1100px){.vc.v4,.vc.v5{display:none}}
 @media (max-width:820px){
   .lg{grid-template-columns:1fr;background:var(--surface)}.lg-art{display:none}

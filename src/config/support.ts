@@ -9,3 +9,10 @@ export const LOGIN_NOTICE = {
   text: ((import.meta.env.VITE_LOGIN_NOTICE as string | undefined) ?? '').trim(),
   level: (import.meta.env.VITE_LOGIN_NOTICE_LEVEL as string | undefined) === 'warn' ? 'warn' : 'info',
 };
+
+/** Contacts shown in the sign-in page's "Help signing in" dialog (exact values supplied by Good Health). */
+export const SIGN_IN_HELP = {
+  customerCare: ['1800-425-3232', '1860-425-3232'],
+  seniorCitizen: ['1800-102-9919'],
+  email: 'customer.care@ghpltpa.com',
+};

@@ -96,3 +96,47 @@ export const createClaim = (f: { pol: string; mem: string; hosp: string; ty: str
     notify();
     return ccn;
   });
+
+/* ---- Retail Agent claim enhancements (spec 3.1 to 3.4) ---- */
+export const loadClaims = (role: string) => call(500, () => claimsFor(role));
+
+/**
+ * Summary-card categories. Every backend status value is listed explicitly, so a status that is
+ * not in this table is reported as unmapped rather than counted under a guessed category.
+ */
+export const CLAIM_CATS: { k: string; l: string; st: ClaimStatus[]; icon: string }[] = [
+  { k: 'process', l: 'Under process', st: ['Claim Received', 'Under Process'], icon: 'clock' },
+  { k: 'docs', l: 'Documents pending', st: ['Deficiency'], icon: 'clip' },
+  { k: 'query', l: 'Query raised', st: ['Query Raised'], icon: 'help' },
+  { k: 'approved', l: 'Approved', st: ['Approved', 'Payment Initiated'], icon: 'check' },
+  { k: 'rejected', l: 'Rejected', st: ['Rejected'], icon: 'x' },
+  { k: 'settled', l: 'Settled', st: ['Settled'], icon: 'rupee' },
+];
+export const catOf = (st: string) => CLAIM_CATS.find(c => (c.st as string[]).includes(st));
+
+/** Journey stages (spec 3.3). `reached` is the stage the claim is in; `state` is how that stage reads. */
+export const JOURNEY = ['Claim intimated', 'Documents submitted', 'Under review', 'Decision', 'Settled'];
+export type JourneyState = 'done' | 'now' | 'bad' | 'rej';
+const JOURNEY_MAP: Record<string, { reached: number; state: JourneyState; decision?: string }> = {
+  'Claim Received': { reached: 0, state: 'now' },
+  Deficiency: { reached: 1, state: 'bad' },
+  'Under Process': { reached: 2, state: 'now' },
+  'Query Raised': { reached: 2, state: 'bad' },
+  Approved: { reached: 3, state: 'done', decision: 'Approved' },
+  'Payment Initiated': { reached: 4, state: 'now', decision: 'Approved' },
+  Settled: { reached: 4, state: 'done', decision: 'Approved' },
+  Rejected: { reached: 3, state: 'rej', decision: 'Rejected' },
+};
+/** `null` when the status has no mapping: the caller shows the raw status and flags the gap. */
+export const journeyOf = (st: string) => JOURNEY_MAP[st] ?? null;
+
+/** Financial figures from the claim record (same rules as the MIS report fields). Null = not available yet. */
+export function financials(c: Claim) {
+  const decided = ['Approved', 'Payment Initiated', 'Settled'].includes(c.stateDesc);
+  return {
+    claimed: c.claimReqAmt,
+    approved: decided ? c.authAmt : c.stateDesc === 'Rejected' ? 0 : null,
+    deducted: decided && c.authAmt ? c.claimReqAmt - c.authAmt : null,
+    settled: c.stateDesc === 'Settled' ? c.authAmt : null,
+  };
+}

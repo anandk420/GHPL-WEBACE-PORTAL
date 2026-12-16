@@ -11,6 +11,61 @@ import { useAsync } from '../../lib/useAsync';
 import { commFor, docsFor, findClaim, lettersFor, loadClaim, loadSection, needsAct, stText, type CommMsg } from '../../services/claims';
 import type { Claim } from '../../data/types';
 import { claimsFor } from '../../services/scope';
+import { financials, type ClaimDetail as ClaimRecord } from '../../services/claims';
+import { ClaimJourney } from './ClaimJourney';
+
+/* ---------- Retail Agent: grouped claim information (spec 3.4) ---------- */
+const NP = <span className="muted">Not provided</span>;
+const has = (x: unknown) => x !== undefined && x !== null && x !== '';
+const val = (x: string | number | null | undefined) => (has(x) ? String(x) : NP);
+const money = (x: number | null, pending: string) => (x == null ? <span className="muted">{pending}</span> : inr(x));
+const Info = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className="card"><div className="card-h"><h2>{title}</h2></div><div className="card-b"><dl className="info" style={{ gridTemplateColumns: '1fr', margin: 0 }}>{children}</dl></div></div>
+);
+
+function AgentSections({ d }: { d: ClaimRecord }) {
+  const f = financials(d);
+  return (
+    <div className="grid g2 mb16">
+      <Info title="Claim overview">
+        <InfoRow label="Claim ID" value={d.ccn} /><InfoRow label="Claim number" value={d.ccno} /><InfoRow label="Claim type" value={d.claimType} />
+        <InfoRow label="Status" value={<Badge s={d.stateDesc} />} /><InfoRow label="Claim amount" value={inr(d.claimReqAmt)} /><InfoRow label="Diagnosis" value={val(d.disease)} />
+        <InfoRow label="Intimated on" value={dt(d.createdDate)} />
+      </Info>
+      <Info title="Member details">
+        <InfoRow label="Patient name" value={val(d.patientName)} /><InfoRow label="Age" value={val(d.age)} /><InfoRow label="Relationship with insured" value={val(d.relation)} />
+        <InfoRow label="Patient GH card ID" value={val(d.patientCardId)} /><InfoRow label="Insured name" value={val(d.selfName)} /><InfoRow label="Insured ID" value={val(d.self.ipid)} />
+        <InfoRow label="Employee ID" value={val(d.self.empId)} /><InfoRow label="Contact number" value={NP} />
+      </Info>
+      <Info title="Policy details">
+        <InfoRow label="Policy number" value={d.policyNo} /><InfoRow label="Policy holder" value={val(d.policyHolderName)} /><InfoRow label="Insurer" value={val(d.policy?.insurer)} />
+        <InfoRow label="Sum insured" value={d.policy ? inr(d.policy.si) : NP} /><InfoRow label="Validity" value={d.policy ? `${dt(d.policy.from)} to ${dt(d.policy.to)}` : NP} />
+      </Info>
+      <Info title="Hospital details">
+        <InfoRow label="Hospital" value={val(d.hospitalName)} /><InfoRow label="City" value={val(d.hosCityName)} />
+        <InfoRow label="Admission" value={has(d.hospFrom) ? dt(d.hospFrom) : NP} /><InfoRow label="Discharge" value={has(d.hospTo) ? dt(d.hospTo) : NP} />
+      </Info>
+      <Info title="Financial details">
+        <InfoRow label="Claimed amount" value={inr(f.claimed)} /><InfoRow label="Approved amount" value={money(f.approved, 'Awaiting decision')} />
+        <InfoRow label="Deductions" value={money(f.deducted, 'Not applicable yet')} /><InfoRow label="Settled amount" value={money(f.settled, 'Not settled')} />
+      </Info>
+    </div>
+  );
+}
+
+/** Spec 3.4 claim history. Only events the record carries are shown; there is no status-history feed yet. */
+function ClaimHistory({ d }: { d: ClaimRecord }) {
+  return (
+    <section className="card mt16" aria-labelledby="ch-h">
+      <div className="card-h"><h2 id="ch-h">Claim history</h2></div>
+      <div className="card-b">
+        <div className="act-row"><div className="grow"><b>Claim intimated</b><div className="small muted">Claim number {d.ccno}</div></div><span className="small muted nw">{dt(d.createdDate)}</span></div>
+        <div className="act-row"><div className="grow"><b>Current status</b><div className="small muted">{stText(d.stateDesc)}</div></div><Badge s={d.stateDesc} /></div>
+        <div className="small muted mt8">Earlier status changes and their dates are not available in the claim record.</div>
+      </div>
+    </section>
+  );
+}
 
 type SecKey = 'docs' | 'letters' | 'comm';
 type SecData = { docs: ReturnType<typeof docsFor>; letters: ReturnType<typeof lettersFor>; comm: ReturnType<typeof commFor> };
@@ -96,6 +151,7 @@ const Kpi = ({ icon, cls = '', l, v, small }: { icon: string; cls?: string; l: s
 export function ClaimDetail() {
   const { ccn = '' } = useParams();
   const { go, role } = useAuthed();
+  const agent = role === 'agent';
   const exists = !!findClaim(ccn) && claimsFor(role).some(c => c.ccn === ccn);
   const res = useAsync(() => loadClaim(ccn), [ccn]);
   const back = <div className="row mb16 wrap"><button className="btn sec sm" onClick={() => go('claims')}><Icon name="back" /> Back to claims</button></div>;
@@ -109,7 +165,7 @@ export function ClaimDetail() {
     <>
       {back}
       <div className="ph"><div><h1>Claim details for CCN no. {d.ccno}</h1><p>{d.policy ? `${d.policy.name} · ${d.policyNo}` : ''}</p></div><div><Badge s={d.stateDesc} /></div></div>
-      <div className="card mb16"><div className="card-b"><Stepper st={d.stateDesc} />
+      <div className="card mb16"><div className="card-b">{agent ? <ClaimJourney c={d} /> : <Stepper st={d.stateDesc} />}
         <div className={`small ${act ? '' : 'muted'}`} style={{ textAlign: 'center', ...(act ? { color: 'var(--warn)', fontWeight: 600 } : {}) }}>{stText(d.stateDesc)}</div></div></div>
       <div className="grid g4 mb16">
         <Kpi icon="rupee" l="Amount requested" v={inr(d.claimReqAmt)} />
@@ -117,7 +173,7 @@ export function ClaimDetail() {
         <Kpi icon="rupee" cls="warn" l="Co-pay amount" v={inr(0)} />
         <Kpi icon="clock" l="Claim intimated" v={dt(d.intim)} small />
       </div>
-      <div className="grid g2 mb16">
+      {agent ? <AgentSections d={d} /> : <div className="grid g2 mb16">
         <div className="card"><div className="card-h"><h2>Claim overview</h2></div><div className="card-b"><dl className="info" style={{ gridTemplateColumns: '1fr', margin: 0 }}>
           <InfoRow label="Claim ID" value={d.ccn} /><InfoRow label="Claim number" value={d.ccno} /><InfoRow label="Claim type" value={d.claimType} />
           <InfoRow label="Status" value={<Badge s={d.stateDesc} />} /><InfoRow label="Disease" value={d.disease} /><InfoRow label="Hospital" value={`${d.hospitalName}, ${d.hosCityName}`} />
@@ -133,7 +189,7 @@ export function ClaimDetail() {
         <div className="card"><div className="card-h"><h2>Insured person</h2></div><div className="card-b"><dl className="info" style={{ gridTemplateColumns: '1fr', margin: 0 }}>
           <InfoRow label="Insured name" value={d.selfName} /><InfoRow label="Insured GH card ID" value={d.selfCardId} /><InfoRow label="Insured ID" value={d.self.ipid} />
         </dl></div></div>
-      </div>
+      </div>}
       <div className="card mb16"><div className="card-h"><h2>Deduction remarks and expense breakdown</h2></div>
         <div className="tw"><table className="tbl stack">
           <thead><tr><th>Sub-head ID</th><th>Expense head</th><th className="r">Amount requested</th><th className="r">Amount recommended</th><th className="r">Amount deducted</th><th className="r">Amount paid</th></tr></thead>
@@ -150,6 +206,7 @@ export function ClaimDetail() {
       <Section k="docs" title="Claim documents" icon="file" sub="Load documents attached to this claim" cl={d} />
       <Section k="letters" title="Claim letters" icon="mail" sub="Authorisation, query and settlement letters" cl={d} />
       <Section k="comm" title="Communication (SMS / Email)" icon="send" sub="Messages sent to the member and hospital" cl={d} />
+      {agent && <ClaimHistory d={d} />}
     </>
   );
 }

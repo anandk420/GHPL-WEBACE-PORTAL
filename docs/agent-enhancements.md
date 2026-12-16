@@ -62,3 +62,77 @@ The focus request is a one-shot in-memory intent (`lib/persist.ts`). It is never
 - Policy approval status for agent-sourced policies.
 - Profile correction requests and their status.
 - An approved priority rule, if priority badges are wanted.
+
+## Page 2: Claims (done)
+All additions apply to the Retail Agent only. The other roles' claim search and claim details are unchanged.
+
+### Summary cards (3.1)
+The cards sit between the search form and the results.
+
+- **Cards:** Total, Under process, Documents pending, Query raised, Approved, Rejected and Settled.
+- **What is counted:** claims on active policies (`policy.active === 1`) that match the applied search filters and the new intimation date range ("Intimated from / to" under More filters).
+- **Selecting a card:**
+  - It adds a category filter on top of the existing filters and shows the list.
+  - The selected card is highlighted, and a chip in the results header can clear it, as can "Clear card filter".
+  - The Total card also limits the list to active policies, so the list always matches the card.
+- **States:** the cards show loading, and an error state with retry. Zero is shown as 0.
+- **Status mapping** (`CLAIM_CATS` in `services/claims.ts`, **please confirm**):
+
+  | Card | Statuses counted |
+  |---|---|
+  | Under process | Claim Received, Under Process |
+  | Documents pending | Deficiency |
+  | Query raised | Query Raised |
+  | Approved | Approved, Payment Initiated |
+  | Rejected | Rejected |
+  | Settled | Settled |
+
+  A status not in this table is counted only in Total, and a note lists it.
+
+### List fields (3.2)
+- **Added columns:** Policy number, Approved amount ("Pending" before a decision) and Intimated date, all sortable where numeric or a date. They are also in the CSV export.
+- **Already shown:** Claim ID, member and patient, hospital, claim type, claim amount and status.
+- **Narrow screens:** the existing table already turns into stacked cards.
+- **Not built:**
+  - Last updated date.
+  - Pending with.
+  - Stale-claim highlighting, sorting and filtering, because there is no last-updated or ageing value and no approved threshold.
+
+### Progress journey (3.3)
+`features/claims/ClaimJourney.tsx` shows five stages: Claim intimated, Documents submitted, Under review, Approved / Rejected, Settled. It reuses the existing stepper styles.
+
+Status mapping (`JOURNEY_MAP`, **please confirm**):
+
+| Status | Stage it shows |
+|---|---|
+| Claim Received | Stage 1, current |
+| Deficiency | Stage 2, action needed |
+| Under Process | Stage 3, current |
+| Query Raised | Stage 3, action needed |
+| Approved | Stage 4 complete, shown as "Approved" |
+| Payment Initiated | Stage 5, current |
+| Settled | All stages complete |
+| Rejected | Stage 4 shown as "Rejected"; stage 5 shown as "Not applicable" |
+
+- Only stage 1 has a date (the intimation date). No other dates are shown.
+- An unmapped status shows the raw status with a mapping-gap warning.
+
+### Claim details (3.4)
+The fields are grouped into five sections: Claim overview, Member details, Policy details (adds sum insured and validity), Hospital details and Financial details.
+
+- **Financial rules:** approved, deductions and settled use the same rules as the existing MIS fields. Values that do not exist yet read "Awaiting decision", "Not applicable yet" or "Not settled".
+- **Missing values:** a missing value reads "Not provided".
+- **Kept as before:** the expense breakdown, documents, letters, communication, the route and the access check.
+- **New Claim history card:** it shows only the intimation event and the current status.
+
+### Backend dependencies (page 2)
+- **Claim list fields:**
+  - last updated date/time
+  - pending with (Hospital / Insurer / TPA / Member)
+  - an ageing value, or an approved stale-claim threshold
+- **Claim history:** a status history with a date and description per stage.
+- **Member and hospital details:**
+  - member contact number
+  - hospital address on the claim
+- **Server-side filtering and counts:** for real data volumes, a claim-search date range parameter and server-side summary counts.
+- **Business confirmation:** the card and journey status mappings above.

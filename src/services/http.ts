@@ -52,10 +52,11 @@ export async function apiRequest<T>(
     /** Base URL for services hosted under a different root; defaults to VITE_API_BASE_URL. */
     baseUrl?: string;
     /**
-     * 'text' returns the successful body as received ({ text, contentType }) instead of parsed JSON, for APIs
-     * whose body is not JSON. Errors and token rejections are handled exactly as for JSON.
+     * 'bytes' returns the successful body as received ({ bytes, text, contentType }) instead of parsed JSON, for
+     * APIs whose body may be binary (bytes are read unchanged; `text` is the same body decoded as UTF-8).
+     * Errors and token rejections are handled exactly as for JSON.
      */
-    responseType?: 'json' | 'text';
+    responseType?: 'json' | 'bytes';
   } = {},
 ): Promise<T> {
   const auth = opts.auth !== false;
@@ -73,7 +74,8 @@ export async function apiRequest<T>(
   } catch {
     throw new ApiError(0, 'We could not reach the server. Check your connection and try again.');
   }
-  const text = await res.text();
+  const bytes = opts.responseType === 'bytes' ? new Uint8Array(await res.arrayBuffer()) : null;
+  const text = bytes ? new TextDecoder().decode(bytes) : await res.text();
   let data: unknown = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) {
@@ -85,7 +87,7 @@ export async function apiRequest<T>(
     hooks.onUnauthorized();
     throw new ApiError(401, 'Your session has expired. Please sign in again.', data);
   }
-  if (opts.responseType === 'text') return { text, contentType: res.headers.get('content-type') } as T;
+  if (bytes) return { bytes, text, contentType: res.headers.get('content-type') } as T;
   return data as T;
 }
 

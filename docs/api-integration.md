@@ -21,7 +21,7 @@ With `VITE_DATA_SOURCE=mock` (the default), the prototype demo sign-in and data 
 - Errors become an `ApiError` with a user-safe message. The token is never put in a message or logged.
 - `query` adds query parameters through `URLSearchParams`; `baseUrl` overrides the base URL for one call (used for `/MISService`).
 - `accept` overrides the Accept header per call (the Agent Policies API documents `accept: */*`).
-- `responseType: 'text'` returns `{ text, contentType }` instead of parsed JSON (used by the e-card download, whose body is Base64). Error and 401 handling are the same.
+- `responseType: 'bytes'` returns `{ bytes, text, contentType }` instead of parsed JSON, reading the body unchanged so binary files are not corrupted (used by the e-card download). Error and 401 handling are the same.
 - A body of `{ "status": 401, ... }` on an authenticated call is treated like HTTP 401 even when the HTTP status is 200, so a token rejection reported in the body also ends the session once.
 
 ## 1. Login (Agent): `POST {base}/ghpl/login`
@@ -693,13 +693,16 @@ Screens: E-Card Search results (each row) and the Family Members drawer (the sea
 - `ecardId` = the search result's `cardId` + `".pdf"` (confirmed with the project owner). Rows without a `cardId` have the buttons disabled. Nothing is hard-coded.
 - Called only on click. The PDF is cached per ecardId for the session; failures are not cached, so clicking again retries.
 
-### Response handling (the real format has NOT been observed)
-The backend host is not reachable from the build environment, so no real response was inspected. The code accepts only these formats and checks that the decoded bytes start with `%PDF-`:
-- the raw Base64 text as the body (any content type);
-- a JSON string containing the Base64;
-- either of these with a `data:application/pdf;base64,` prefix, line breaks or URL-safe characters.
+### Response handling
+**Observed on the live backend (reported by the project owner):** the error "server sent a binary PDF, not Base64 (application/pdf)". That means the body is the **PDF file itself** (bytes starting `%PDF-`, Content-Type `application/pdf`), not Base64 text. Browser developer tools display binary bodies as Base64, which is why the response looked like Base64 there. The first version read the body as text and rejected it; it now reads the raw bytes and uses them unchanged.
 
-Anything else is rejected without guessing a property name. The error toast then describes the structure received, with field names, types and lengths but no values. For example: `JSON { status: string(7), data: string(800) }`, `binary PDF (application/pdf)`, `text(18), not Base64`, `empty body`. Use that text to report the real structure.
+Accepted formats (all must yield bytes starting with `%PDF-`):
+- the PDF file bytes as the body (observed);
+- the Base64 text as the body, or a JSON string containing it, optionally with a `data:application/pdf;base64,` prefix or line breaks (the format in the original spec, kept).
+
+Anything else is rejected without guessing a property name, and the error toast describes the structure received (field names, types and lengths, never values).
+
+**Two requests per click:** for a cross-origin call with an `Authorization` header, the browser first sends an `OPTIONS` CORS preflight with no response body, then the real `GET`. The portal itself sends one GET per click (verified on the stub: OPTIONS + GET reach the server). In the browser's Network tab, the Method/Type column shows which request is the preflight.
 
 ### Behaviour
 - **Preview** opens a new tab in the click (so pop-up blockers allow it). The tab has no opener, shows "Loading e-card…", then loads the PDF's object URL. The URL is revoked after 60 seconds. If the call fails the tab is closed. If pop-ups are blocked, a warning suggests Download.
@@ -714,9 +717,11 @@ Anything else is rejected without guessing a property name. The error toast then
 | Row with cardId | View E-Card, Preview, Download E-card. A row without cardId has the buttons disabled; 0 calls |
 | Download (raw Base64) | `GET ?ecardId=GHNAHYD123123123.pdf`, `Accept: */*`, Bearer, no body. Saved as `E-card_GHNAHYD123123123.pdf`; file starts with `%PDF-1.4`; success toast |
 | Preview | new tab with no opener navigates to the `blob:` PDF; served from cache (0 new calls) |
+| Binary PDF body (`application/pdf`, with non-UTF-8 bytes like a real PDF) | downloaded; saved file byte-identical to the server's |
+| One click | server receives OPTIONS (preflight) + one GET |
 | JSON string body; data-URL + CRLF body; another member | downloaded, each with its own ecardId |
 | JSON object body | rejected: `JSON { status: string(7), data: string(800), fileName: string(13) }` |
-| Invalid Base64; Base64 of non-PDF; binary PDF body; empty body | specific error, no file |
+| Invalid Base64; Base64 of non-PDF; empty body | specific error, no file |
 | HTTP 500 | safe message (no stack trace); clicking again sends a new request |
 | Slow response + second click | "Downloading", both buttons disabled, 1 request |
 | Preview failure | tab closed, error toast |
@@ -727,7 +732,7 @@ Anything else is rejected without guessing a property name. The error toast then
 | Console | no errors; no Base64, Bearer or token text logged |
 
 ### Not confirmed: backend team
-1. The actual response structure of `downloadEcard`: raw Base64 text, a JSON string, or a JSON object (if an object, which property holds the Base64), and its Content-Type.
+1. Confirm that `downloadEcard` always returns the PDF file itself (`application/pdf`), as observed, and not Base64 as the spec said.
 2. Whether `ecardId` is always `<GH card ID>.pdf` for every insurer and policy.
 3. The familyEcard response: member list, primary-insured flag, relationship, and each member's ecardId (still needed to show and download other members' cards).
 4. What an unknown or missing ecardId returns (HTTP status and body).

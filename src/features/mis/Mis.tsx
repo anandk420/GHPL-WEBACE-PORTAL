@@ -1,7 +1,7 @@
 /* MIS reports (screens2.js): claims report with filters and export, and the communication log. */
 import { useState, type FormEvent } from 'react';
 import { CLAIM_STATUSES, COMM } from '../../data/mock';
-import { useAuthed } from '../../auth/session';
+import { apiAuth, useAuthed } from '../../auth/session';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, CardError, CardSkeleton, EmptyState, ErrorState, Field, InfoRow, Options, PageHead, Skeleton } from '../../components/ui/basics';
 import { Bars } from '../../components/ui/charts';
@@ -16,6 +16,7 @@ import { earliestClaim, loadSavedFilters, PRESETS, presetRange, runClaimsReport,
 import { policiesFor } from '../../services/scope';
 import { setPersisted } from '../../lib/persist';
 import { AgentOverview, type OpenClaims } from './AgentMis';
+import { AgentMisApi } from './AgentMisApi';
 
 type MisV = MisFilter;
 const DEF: MisV = { from: '2026-07-01', to: '2026-12-10', ty: '', st: [], id: '', mob: '', em: '', ins: '', ptype: '', pst: '', preset: 'custom' };
@@ -219,6 +220,8 @@ export function Mis() {
     setPersisted<Saved>('mis.claims', { v, rows: runClaimsReport(role, v), ctx: label });
     setTab('claims');
   };
+  // API mode: the agent's Download MIS uses agentMIS / agentCommDashBoard (apiAuth is fixed per build, so hook order is stable).
+  if (apiAuth && agent) return <AgentMisApi />;
   return (
     <>
       <PageHead title="MIS reports" sub="Generate claims and communication reports for your portfolio." />

@@ -135,7 +135,8 @@ export function ModalProvider({ children }: { children: ReactNode }) {
 export function useCsvExport() {
   const modal = useModal();
   const toast = useToast();
-  return (title: string, csv: string, n: number) =>
+  /** `filename` (without .csv) is optional; by default it is derived from the title. */
+  return (title: string, csv: string, n: number, filename?: string) =>
     modal.open({
       title, sub: `${n} record${n === 1 ? '' : 's'}`,
       render: close => (
@@ -151,7 +152,7 @@ export function useCsvExport() {
           <ModalFoot>
             <button className="btn sec" onClick={close}>Cancel</button>
             <button className="btn pri" disabled={!n} onClick={() => {
-              downloadText(title.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.csv', csv);
+              downloadText((filename ?? title.toLowerCase().replace(/[^a-z0-9]+/g, '-')) + '.csv', csv);
               close(); toast('ok', 'Export ready', `${n} records downloaded as CSV.`);
             }}><Icon name="download" /> Download CSV</button>
           </ModalFoot>

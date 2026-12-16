@@ -433,3 +433,31 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
 @media (max-width:820px){.cl-grid{grid-template-columns:1fr}}
 .cl-doc{display:flex;flex-direction:column;gap:2px;white-space:normal;min-width:220px}
 .cl-sub .tbl td.cl-wrap{white-space:normal;min-width:200px}
+
+/* Download MIS (agent, API mode) */
+.mis-span2{grid-column:span 2}
+@media (max-width:820px){.mis-span2{grid-column:auto}}
+.mis-ids{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:4px 6px;background:var(--surface)}
+.mis-ids .chip{gap:4px;padding-right:4px}
+.mis-ids .inp{flex:1;min-width:160px;border:0;box-shadow:none;padding:6px 4px;height:auto;background:transparent}
+.mis-x{border:0;background:none;padding:2px;display:grid;place-items:center;cursor:pointer;color:var(--text-2);border-radius:6px}
+.mis-x:hover{background:var(--surface-3)}.mis-x svg{width:14px;height:14px}
+.mis-checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;max-height:180px;overflow:auto;padding:4px 0}
+.mis-dg{margin-top:18px}.mis-dg:first-child{margin-top:0}
+.mis-dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin:8px 0 0}
+.mis-dl>div{min-width:0}.mis-dl>div.wide{grid-column:1/-1}
+.mis-dl dt{font-size:12px;color:var(--text-2)}
+.mis-dl dd{margin:2px 0 0;font-weight:500;overflow-wrap:anywhere}
+.mis-long{white-space:pre-wrap;font-weight:400 !important}
+@media (max-width:600px){.mis-dl{grid-template-columns:1fr}}
+.mis-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:600px){.mis-kpis{grid-template-columns:1fr}}
+.mis-bars{display:grid;gap:12px}
+.mis-bar{display:grid;grid-template-columns:minmax(120px,220px) minmax(0,1fr);gap:12px;align-items:center}
+.mis-bl{font-size:13px;color:var(--text-2);overflow-wrap:anywhere}
+.mis-bt{display:grid;gap:4px}
+.mis-br{display:flex;align-items:center;gap:8px;min-width:0}
+.mis-br span{display:block;height:10px;border-radius:3px;flex:none;max-width:calc(100% - 64px)}
+.mis-br b{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:600px){.mis-bar{grid-template-columns:1fr;gap:4px}}
+@media (max-width:600px){.mis-ct th,.mis-ct td{padding-left:8px;padding-right:8px;font-size:13px}.mis-ct th{white-space:normal}}

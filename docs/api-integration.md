@@ -435,3 +435,75 @@ The spec states that the familyEcard response structure has not been provided, a
 6. **Letter download or view.** Same questions, for `moduleLetterId` and any other parameters.
 7. **SMS and email logs.** A sample with records, the field names to show, and which key (`SMS_LOG` or `sms_LOG`) is authoritative.
 8. **Letters and communication URL.** Confirm `{base}/MISService/...` (the supplied URLs had `:8080:8080`).
+
+## 8. Download MIS: claims report and communication log
+
+Agent, API mode only (`VITE_DATA_SOURCE=api`). Mock mode and other roles keep the existing MIS screen.
+
+### Files
+- `src/services/agentMisApi.ts`: types `AgentMISRequest`, `AgentMISRecord`, `AgentMISResponse`, `AgentCommunicationRequest`, `AgentCommunicationRecord`, `AgentCommunicationResponse`; `getAgentMis`, `getAgentCommunication`, `emptyMisRequest`, `toMisDate`, `countOf`, `commLogLoader`, `clearAgentMis`.
+- `src/config/misOptions.ts`: option lists for Claim Type, Type, Claim Status and Hospital. All empty until master data is confirmed.
+- `src/features/mis/AgentMisApi.tsx`: the screen (Claims report and Communication log tabs).
+- Modified: `src/features/mis/Mis.tsx` (API-mode agent branch), `src/auth/session.tsx` (cache cleared at sign-in and sign-out), `src/components/ui/overlays.tsx` (`useCsvExport` takes an optional file name; existing callers unchanged), `src/styles.css` (`mis-*` classes).
+
+### Requests
+Both are `POST {mis base}/MISService/<endpoint>`, JSON body, `Accept: */*`, Bearer token from the central client. POST is inferred from the JSON body (not confirmed). The spec URL `:8080:8080` is treated as a typo; the base comes from `VITE_MIS_API_BASE_URL`.
+
+| Field | Claims report (`agentMIS`) | Communication log (`agentCommDashBoard`) |
+|---|---|---|
+| `agentCode` | login `permittedPolicy` | login `permittedPolicy` |
+| `fromDate`, `toDate` | From date, To date as `DD-MON-YYYY` (e.g. `12-NOV-2025`), else `""` | `""` |
+| `claimId` | Claim ID (string, trimmed) | `""` |
+| `claimType` | Claim type (string) | `""` |
+| `claimStatus` | selected status IDs joined with `,`; `""` when none | `""` |
+| `mobileNo` | Mobile number as a number; `0` when empty | `0` |
+| `email` | Email | `""` |
+| `letterName` | Letter name | `""` |
+| `doa`, `dod` | Date of admission / discharge as `DD-MON-YYYY`, else `""` | `""` |
+| `insuredId` | Insured ID | `""` |
+| `hospitalId` | Hospital | `""` |
+| `procudures` | Procedures (API spelling kept) | `""` |
+| `type` | Type as a number; `0` when empty | `0` |
+
+- **Every field is always sent**, as in both samples.
+- **Validation:** From date must not be later than To date; mobile number digits only; basic email format; Type a whole number. No call is made while a field is invalid.
+- **Defaults:** no default date range and no default status list (the sample's long status list is *not* sent). Reset clears every filter and the results.
+- **Communication log:** loads once per session when its tab opens, with every filter empty (the sample request). It does not follow the claims filters, because that has not been confirmed. Refresh re-requests it. Cached per agent; cleared at sign-in and sign-out.
+- **Success check:** `status === "SUCCESS"` and `data` an array; otherwise the API message (or a safe default) is shown with Retry.
+
+### Display
+- Claims table: the 15 primary columns, sorted amounts, View Details drawer with groups A to F and an "Other fields" group for every returned field not in the grouping.
+- Null or empty values show `-`. Numeric amount strings show as INR; non-numeric ones are shown as returned (never as 0). `DD-MON-YYYY` and `YYYY-MM-DD HH:mm:ss` dates show as `DD-Mon-YYYY`; other shapes (e.g. `25-DEC-25`) are shown as returned. Remarks keep line breaks.
+- Communication log: calculated totals (labelled "calculated"), grouped horizontal SMS/Email bars per `dashboard_NAME`, and a table with a calculated total row. Non-numeric counts are shown as returned and left out of the totals, with a note. No delivery status is implied.
+
+### Export
+No backend export endpoint exists. Download report builds a CSV in the browser from the current results only: every field returned across the records (grouped fields first, then any others), readable headings, original values (no formatting), file `Claims_MIS_Report_YYYYMMDD.csv` (date of download). Disabled when there are no results; no empty file is created.
+
+### Tests run (local stub)
+| Scenario | Result |
+|---|---|
+| Open page (claims tab) | 0 calls |
+| Invalid From/To, mobile, email, Type | 4 field errors, focus on the first, 0 calls |
+| Search with dates, 3 status IDs, mobile, email, DOA, procedures | 1 POST with the body mapped as above (`claimStatus: "1,43,152"`, dates `12-NOV-2025`) |
+| Three submits in the same tick | 1 request |
+| Results | 14 rows; `NA` amount shown as `NA`, null as `-` |
+| View Details | groups A to F plus Other fields (incl. an unlisted field); remarks keep `\r\n` |
+| Download | `Claims_MIS_Report_<date>.csv`, 81 columns, CRLF remark and quoted value intact |
+| Communication tab | 1 POST with the empty sample body; totals 1,879 / 2,260; 9 rows and bars |
+| Switch tabs | filters and results kept; no new calls |
+| Communication HTTP 500, `FAILURE`, malformed `data`, empty, non-numeric counts | each handled; claims unaffected |
+| Claims HTTP 500, `FAILURE`, empty | each handled; Download disabled; communication unaffected |
+| HTTP 401 | signed out to the login page |
+| Sign in again | results cleared, communication fetched again |
+| Mobile, tablet | no page overflow |
+
+### Not confirmed: backend team
+1. **HTTP method** for both endpoints (POST inferred).
+2. **Master data** for Claim Type, Type, Claim Status and Hospital: no API or list was supplied. The controls fall back to text inputs (status IDs typed one by one) until `src/config/misOptions.ts` or a master-data API provides values.
+3. **Default status list.** Should the sample's long `claimStatus` list be sent when no status is chosen? Currently `""`.
+4. **Default date range** and whether dates are required. Currently none; empty dates are sent as `""`.
+5. **`mobileNo` and `type` when empty.** `0` is sent, as in the samples. Confirm `0` means "no filter". A numeric `mobileNo` cannot carry a leading zero.
+6. **`claimType` values**: the sample sends `"1"` (an ID), while the response has `claim_TYPE: "REIMBURSEMENT"`.
+7. **Communication log filters**: own filters, the claims filters, or none?
+8. **Response field formats**: some dates use two-digit years (`25-DEC-25`) and some use `YYYY-MM-DD HH:mm:ss`; amounts are strings. Shown as described above.
+9. **Large results**: no server pagination is documented; the whole response is shown and paged in the browser.

@@ -369,6 +369,14 @@ body.collapsed .sb-user>div:not(.avatar){display:none}body.collapsed .sb-user{ju
 .linkbtn{background:none;border:0;color:var(--link);font-weight:600;cursor:pointer;padding:4px;font-size:13px}
 .lg-mhead{display:none}
 /* Sign-in: company logo (on a white plate so it stays visible on light, dark and gradient backgrounds) and introduction */
+/* Company logo (BrandLogo): fixed height, natural width, on a white plate */
+.brand-logo{display:inline-flex;align-items:center;flex:none;background:#fff;border-radius:8px;line-height:0}
+.brand-logo img{display:block;width:auto;max-width:100%}
+/* Compact spots trim the transparent margin on the right of the image (artwork ends at x=206 of 250): width = height x 206/80 */
+.sb-logo{padding:3px 5px}.sb-logo img{height:34px;width:88px;object-fit:cover;object-position:left center}
+body.collapsed .sb-logo{padding:3px}
+body.collapsed .sb-logo img{width:27px} /* emblem only (x 0 to 63 of 250), same scale */
+.tb-logo{padding:2px 4px}.tb-logo img{height:30px;width:77px;object-fit:cover;object-position:left center}
 .lg-logo{display:inline-flex;align-items:center;background:#fff;border-radius:14px;padding:8px 14px;box-shadow:0 1px 3px rgba(15,23,42,.08);max-width:100%}
 .lg-logo img{display:block;height:48px;width:auto;max-width:100%;object-fit:contain}
 .lg-intro{margin:auto 0;max-width:560px;padding:32px 0}

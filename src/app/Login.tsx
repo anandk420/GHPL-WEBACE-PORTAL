@@ -8,15 +8,10 @@ import { clearAuth, loginApi, LoginError } from '../services/auth';
 import { Icon } from '../components/ui/Icon';
 import { useBusy } from '../lib/useAsync';
 import { Copyright } from '../components/Copyright';
+import { BrandLogo } from '../components/BrandLogo';
 import { simulate } from '../services/http';
 import { ModalBody, ModalFoot, useModal } from '../components/ui/overlays';
 import { LOGIN_NOTICE, SIGN_IN_HELP, SUPPORT } from '../config/support';
-
-/** Company logo for the sign-in page (URL supplied by Good Health). */
-export const LOGIN_LOGO_URL = 'https://goodhealthtpa.com/wp-content/uploads/2019/06/Logo.png';
-export function LoginLogo() {
-  return <span className="lg-logo"><img src={LOGIN_LOGO_URL} alt="Good Health Insurance TPA Ltd." /></span>;
-}
 
 /** The "Remember my mobile number" option was removed: clear a number an earlier version may have stored. */
 const OLD_REMEMBER_KEY = 'gh-remember-id';
@@ -76,7 +71,7 @@ export function LoginArt() {
   return (
     <div className="lg-art">
       <div className="blob a" aria-hidden="true" /><div className="blob b" aria-hidden="true" /><div className="blob c" aria-hidden="true" />
-      <div className="lg-brand"><LoginLogo /></div>
+      <div className="lg-brand"><BrandLogo className="lg-logo" /></div>
       <LoginIntro className="lg-intro" heading="h1" />
     </div>
   );
@@ -133,7 +128,7 @@ export function Login() {
     <div className="lg">
       <LoginArt />
       <div className="lg-form">
-        <div className="lg-mhead"><LoginLogo /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
+        <div className="lg-mhead"><BrandLogo className="lg-logo" /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">
           {LOGIN_NOTICE.text && <div className={`alert ${LOGIN_NOTICE.level} mb16`} role="status"><Icon name="info" /><div>{LOGIN_NOTICE.text}</div></div>}
           {expired && !err.f && <div className="alert warn mb16" role="status"><Icon name="clock" /><div>Your session has expired. Please sign in again.</div></div>}

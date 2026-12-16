@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { M, MENUS, ROLES } from '../data/mock';
 import { apiAuth, useAuthed } from '../auth/session';
-import { Icon, Logo } from '../components/ui/Icon';
+import { Icon } from '../components/ui/Icon';
+import { BrandLogo } from '../components/BrandLogo';
 import { initials } from '../lib/format';
 import { useMobile } from '../lib/useMedia';
 import { Copyright } from '../components/Copyright';
@@ -38,7 +39,7 @@ function Sidebar() {
   const groups = [...new Set(menus.map(m => m.g))];
   return (
     <aside className="sb" aria-label="Main navigation">
-      <div className="sb-brand"><Logo /><div><div className="brand-t">Good Health</div><div className="brand-s">TPA customer portal</div></div></div>
+      <div className="sb-brand"><BrandLogo className="sb-logo" /><div><div className="brand-t">Good Health</div><div className="brand-s">TPA customer portal</div></div></div>
       <nav className="sb-nav">
         {groups.map(g => (
           <div key={g}>
@@ -110,7 +111,7 @@ function Topbar() {
   return (
     <header className="tb">
       {mobile ? (
-        <><Logo /><div className="mtitle grow">{title}</div></>
+        <><BrandLogo className="tb-logo" /><div className="mtitle grow">{title}</div></>
       ) : (
         <>
           <button className="icon-btn hide-m" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onClick={toggleCollapsed}><Icon name="panel" size="l" /></button>

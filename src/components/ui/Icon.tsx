@@ -59,8 +59,3 @@ export function Icon({ name, size, className }: IconProps) {
 }
 
 /** Brand mark inside `.logo` (styled by `.logo svg`). */
-export function Logo() {
-  return (
-    <div className="logo"><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: P.heart }} /></div>
-  );
-}

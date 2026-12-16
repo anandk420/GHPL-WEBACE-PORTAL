@@ -6,7 +6,8 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Icon, Logo } from '../components/ui/Icon';
+import { Icon } from '../components/ui/Icon';
+import { BrandLogo } from '../components/BrandLogo';
 import { Copyright } from '../components/Copyright';
 import { PASSWORD_RULES } from '../config/passwordPolicy';
 import { forgotPasswordApi, PasswordFlowError, resetPasswordApi } from '../services/auth';
@@ -17,7 +18,7 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
     <div className="lg">
       <LoginArt />
       <div className="lg-form">
-        <div className="lg-mhead"><Logo /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
+        <div className="lg-mhead"><BrandLogo className="lg-logo" /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">{children}</div>
         <div className="lg-foot"><div><Copyright /> Prototype with fictional data.</div></div>
       </div>

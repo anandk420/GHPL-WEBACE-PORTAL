@@ -6,6 +6,7 @@ import { apiAuth, useAuthed } from '../auth/session';
 import { Icon, Logo } from '../components/ui/Icon';
 import { initials } from '../lib/format';
 import { useMobile } from '../lib/useMedia';
+import { Copyright } from '../components/Copyright';
 import type { MenuItem } from '../data/types';
 
 /** Current menu from the URL; claim details live under Claims. */
@@ -164,7 +165,7 @@ export function Shell({ children }: { children?: ReactNode }) {
       <Topbar />
       <main className="main">
         <div className="content" id="content">{children ?? <Outlet />}</div>
-        <footer className="ft"><span>© 2026 Good Health Insurance TPA Ltd.</span><span>Prototype. All data shown is fictional.</span></footer>
+        <footer className="ft"><span><Copyright /></span><span>Prototype. All data shown is fictional.</span></footer>
       </main>
       {mobile && <BottomNav />}
     </>

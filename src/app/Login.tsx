@@ -7,6 +7,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { clearAuth, loginApi, LoginError } from '../services/auth';
 import { Icon } from '../components/ui/Icon';
 import { useBusy } from '../lib/useAsync';
+import { Copyright } from '../components/Copyright';
 import { simulate } from '../services/http';
 import { ModalBody, ModalFoot, useModal } from '../components/ui/overlays';
 import { LOGIN_NOTICE, SIGN_IN_HELP, SUPPORT } from '../config/support';
@@ -176,7 +177,7 @@ export function Login() {
             <span aria-hidden="true">·</span>
             <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Help signing in', render: close => <SignInHelp title="help" close={close} /> })}>Help signing in</button>
           </div>
-          <div>© 2026 Good Health Insurance TPA Ltd.</div>
+          <div><Copyright /></div>
         </div>
       </div>
     </div>

@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Icon, Logo } from '../components/ui/Icon';
+import { Copyright } from '../components/Copyright';
 import { PASSWORD_RULES } from '../config/passwordPolicy';
 import { forgotPasswordApi, PasswordFlowError, resetPasswordApi } from '../services/auth';
 import { LoginArt } from './Login';
@@ -18,7 +19,7 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
       <div className="lg-form">
         <div className="lg-mhead"><Logo /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">{children}</div>
-        <div className="lg-foot"><div>© 2026 Good Health Insurance TPA Ltd. Prototype with fictional data.</div></div>
+        <div className="lg-foot"><div><Copyright /> Prototype with fictional data.</div></div>
       </div>
     </div>
   );

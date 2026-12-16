@@ -21,6 +21,7 @@ With `VITE_DATA_SOURCE=mock` (the default), the prototype demo sign-in and data 
 - Errors become an `ApiError` with a user-safe message. The token is never put in a message or logged.
 - `query` adds query parameters through `URLSearchParams`; `baseUrl` overrides the base URL for one call (used for `/MISService`).
 - `accept` overrides the Accept header per call (the Agent Policies API documents `accept: */*`).
+- `responseType: 'text'` returns `{ text, contentType }` instead of parsed JSON (used by the e-card download, whose body is Base64). Error and 401 handling are the same.
 - A body of `{ "status": 401, ... }` on an authenticated call is treated like HTTP 401 even when the HTTP status is 200, so a token rejection reported in the body also ends the session once.
 
 ## 1. Login (Agent): `POST {base}/ghpl/login`
@@ -291,11 +292,12 @@ Screen: E-Card Search results. The **View E-Card** action on each row opens the 
 ### Not implemented: blocked on the backend contract
 The spec states that the familyEcard response structure has not been provided, and the request that returns `ecardDownloadUrl` is not documented. The backend host and any Swagger are not reachable from the build environment. So:
 - The response is kept as received and **not read**. After a successful call the drawer says member details cannot be shown yet. No member field names were assumed.
-- **No Download E-Card button**, on search rows or members. Building one would mean guessing whether `ecardDownloadUrl` comes from familyEcard or from another call (endpoint, method, payload).
+- **Member list still not displayed.** The family response's member, primary-insured, relationship and per-member ecardId fields are unknown, so the drawer shows only the searched member's own e-card (section 12). In development builds the drawer has a "Development: response structure" panel listing the response's field names and types (never values), to capture the real shape.
+- `ecardDownloadUrl` is **not** used: section 12 downloads through `card/downloadEcard` instead.
 
 ### Needed from the backend team to finish
 1. A real familyEcard response for a card with several family members, one with no members, and one error. That means the exact field names for member name, GH card ID, relationship, age, gender, date of birth, policy number and dates, and which field marks the primary insured.
-2. How `ecardDownloadUrl` is obtained:
+2. (Superseded by section 12.) How `ecardDownloadUrl` is obtained:
    - Is it in the familyEcard response (per member, or once at the top level)?
    - Or from a separate request? If so, which endpoint and method, and what payload?
 3. Does the download URL require the Bearer token, or is it signed or public? If it requires the token, the portal must fetch it with the header and save the file; a plain link cannot send the header.
@@ -676,3 +678,56 @@ The deployed server must serve `index.html` for `/reset-password` (single-page a
 2. How long a reset link stays valid, and whether it can be used more than once.
 3. The password policy, if the screen should show the rules up front instead of relying on the backend message.
 4. Whether `forgotPassword` returns a non-SUCCESS status for unregistered numbers (the screen hides the difference either way).
+
+
+## 12. E-card download: `GET {base}/card/downloadEcard?ecardId=<id>.pdf`
+Screens: E-Card Search results (each row) and the Family Members drawer (the searched member's card).
+
+### Files
+- `src/services/ecardDownload.ts` (new): request, Base64 → PDF conversion and validation, file name, per-session cache.
+- `src/features/policies/agentEcard/EcardPdf.tsx` (new): **Preview** and **Download E-card** buttons.
+- `AgentEcardApiSearch.tsx` (row actions), `FamilyMembers.tsx` (searched member's card in the drawer, dev-only structure panel), `src/auth/session.tsx` (cache cleared on sign-in and sign-out), `src/services/http.ts` (`responseType: 'text'`).
+
+### Request
+- `GET`, `Accept: */*`, Bearer token from the central client, no body; `ecardId` encoded with `URLSearchParams`.
+- `ecardId` = the search result's `cardId` + `".pdf"` (confirmed with the project owner). Rows without a `cardId` have the buttons disabled. Nothing is hard-coded.
+- Called only on click. The PDF is cached per ecardId for the session; failures are not cached, so clicking again retries.
+
+### Response handling (the real format has NOT been observed)
+The backend host is not reachable from the build environment, so no real response was inspected. The code accepts only these formats and checks that the decoded bytes start with `%PDF-`:
+- the raw Base64 text as the body (any content type);
+- a JSON string containing the Base64;
+- either of these with a `data:application/pdf;base64,` prefix, line breaks or URL-safe characters.
+
+Anything else is rejected without guessing a property name. The error toast then describes the structure received, with field names, types and lengths but no values. For example: `JSON { status: string(7), data: string(800) }`, `binary PDF (application/pdf)`, `text(18), not Base64`, `empty body`. Use that text to report the real structure.
+
+### Behaviour
+- **Preview** opens a new tab in the click (so pop-up blockers allow it). The tab has no opener, shows "Loading e-card…", then loads the PDF's object URL. The URL is revoked after 60 seconds. If the call fails the tab is closed. If pop-ups are blocked, a warning suggests Download.
+- **Download E-card** saves `E-card_<ecardId without .pdf>.pdf`. The object URL is revoked after one second.
+- Each button has its own busy state ("Opening" / "Downloading"), and both of that member's buttons are disabled while a call runs; other rows stay usable.
+- Errors: HTTP errors use the central safe message (no server detail). HTTP 401 goes through the central sign-out. Invalid Base64, non-PDF content, an empty body and an unexpected structure each have their own message.
+
+### Tests run (local stub; not the real backend)
+| Scenario | Result |
+|---|---|
+| Open E-cards; search | 0 download calls |
+| Row with cardId | View E-Card, Preview, Download E-card. A row without cardId has the buttons disabled; 0 calls |
+| Download (raw Base64) | `GET ?ecardId=GHNAHYD123123123.pdf`, `Accept: */*`, Bearer, no body. Saved as `E-card_GHNAHYD123123123.pdf`; file starts with `%PDF-1.4`; success toast |
+| Preview | new tab with no opener navigates to the `blob:` PDF; served from cache (0 new calls) |
+| JSON string body; data-URL + CRLF body; another member | downloaded, each with its own ecardId |
+| JSON object body | rejected: `JSON { status: string(7), data: string(800), fileName: string(13) }` |
+| Invalid Base64; Base64 of non-PDF; binary PDF body; empty body | specific error, no file |
+| HTTP 500 | safe message (no stack trace); clicking again sends a new request |
+| Slow response + second click | "Downloading", both buttons disabled, 1 request |
+| Preview failure | tab closed, error toast |
+| Drawer | searched member's card with Preview / Download (cached, 0 new calls) |
+| HTTP 401 | sign-out, "Your session has expired" |
+| Re-login | cache cleared (new request) |
+| Mobile 390px | no overflow |
+| Console | no errors; no Base64, Bearer or token text logged |
+
+### Not confirmed: backend team
+1. The actual response structure of `downloadEcard`: raw Base64 text, a JSON string, or a JSON object (if an object, which property holds the Base64), and its Content-Type.
+2. Whether `ecardId` is always `<GH card ID>.pdf` for every insurer and policy.
+3. The familyEcard response: member list, primary-insured flag, relationship, and each member's ecardId (still needed to show and download other members' cards).
+4. What an unknown or missing ecardId returns (HTTP status and body).

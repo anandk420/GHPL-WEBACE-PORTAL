@@ -51,6 +51,11 @@ export async function apiRequest<T>(
     query?: Record<string, string | number>;
     /** Base URL for services hosted under a different root; defaults to VITE_API_BASE_URL. */
     baseUrl?: string;
+    /**
+     * 'text' returns the successful body as received ({ text, contentType }) instead of parsed JSON, for APIs
+     * whose body is not JSON. Errors and token rejections are handled exactly as for JSON.
+     */
+    responseType?: 'json' | 'text';
   } = {},
 ): Promise<T> {
   const auth = opts.auth !== false;
@@ -80,6 +85,7 @@ export async function apiRequest<T>(
     hooks.onUnauthorized();
     throw new ApiError(401, 'Your session has expired. Please sign in again.', data);
   }
+  if (opts.responseType === 'text') return { text, contentType: res.headers.get('content-type') } as T;
   return data as T;
 }
 

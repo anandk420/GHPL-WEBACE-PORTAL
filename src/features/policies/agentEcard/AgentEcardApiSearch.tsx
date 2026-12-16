@@ -13,6 +13,7 @@ import { monDate, v } from '../../../lib/format';
 import { usePersisted } from '../../../lib/persist';
 import { useBusy } from '../../../lib/useAsync';
 import { ViewEcardButton } from './FamilyMembers';
+import { EcardPdfActions } from './EcardPdf';
 import { ApiError } from '../../../services/http';
 import {
   buildEcardRequest, CRITERIA, policyOptions, policyStrFor, searchAgentCards,
@@ -173,7 +174,7 @@ export function AgentEcardApiSearch() {
             </div>
             <div className="card-b flush">
               <DataTable rows={saved.res} cols={COLS} size={10} rowKey={(r, i) => `${r.cardId ?? 'none'}#${i}`}
-                actions={r => <ViewEcardButton r={r} />}
+                actions={r => <><ViewEcardButton r={r} /><EcardPdfActions cardId={r.cardId} name={r.insuredName} /></>}
                 empty={<EmptyState icon="search" title="No E-Card records found for the selected search criteria."
                   sub="Check the spelling, try another field, or choose All policies."
                   action={<button className="btn sec sm" onClick={modify}><Icon name="edit" /> Modify search</button>} />} />

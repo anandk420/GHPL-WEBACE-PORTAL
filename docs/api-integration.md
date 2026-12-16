@@ -507,3 +507,60 @@ No backend export endpoint exists. Download report builds a CSV in the browser f
 7. **Communication log filters**: own filters, the claims filters, or none?
 8. **Response field formats**: some dates use two-digit years (`25-DEC-25`) and some use `YYYY-MM-DD HH:mm:ss`; amounts are strings. Shown as described above.
 9. **Large results**: no server pagination is documented; the whole response is shown and paged in the browser.
+
+## 9. Network hospital search
+
+Agent, API mode only. Mock mode and other roles keep the existing Network hospitals screen (route `hospitals`). The existing screen has no "select a hospital to fill another form" workflow; its actions are Directions and Details, which are kept. Its mock-only Quality button and agent PIN-code filter are not shown in API mode, because no API supports them.
+
+### Files
+- `src/services/hospitalsApi.ts`: `ApiResponse<T>`, `Underwriter`, `StateOption`, `CityOption`, `Hospital` (every sample field, exact names incl. `chequeinfavourname`; no `faxno3`), `HospitalSearchParams`; `getUnderwriters`, `getStates`, `getCities`, `searchHospitals`; session caches `underwritersLoader`, `statesLoader`, `citiesLoader`, `clearHospitalMasters`; `HOSPITAL_NAME_REQUIRED`.
+- `src/features/hospitals/AgentHospitalsApi.tsx`: the screen.
+- Modified: `src/features/hospitals/Hospitals.tsx` (API-mode agent branch), `src/auth/session.tsx` (caches cleared at sign-in and sign-out).
+
+### Requests (all GET, central client, Bearer token, query encoded with URLSearchParams)
+| API | Path | Query | When |
+|---|---|---|---|
+| Insurers | `/agentServices/underwriters` | `policyStr` = distinct login `policies[].ID` joined with `\|` (sent as `%7C`); never BASE_POLICY_ID or POLICYNO | page open; skipped when the login has no policy IDs |
+| States | `/api/states` | none | page open |
+| Cities | `/api/cities` | `stateId` | each state selection |
+| Hospitals | `/api/hospitalNetwork` | `stateId` (selected state ID), `city` (selected city **name**, not cityId), `hospitalName` (trimmed) | Search only |
+
+- **Dropdowns:** Insurer shows `uwName`, value `uwId`; State shows `stateName`, value `stateId`; City shows `city`, value `cityId` (the name is looked up for the search). Options without an ID or label are skipped; repeated IDs are shown once.
+- **Insurer is not sent** to the hospital API (no parameter in the contract). It is labelled "for reference only" and shown in the results as "(not applied)".
+- **Validation:** State and City required; Hospital name required (`HOSPITAL_NAME_REQUIRED`) until the backend confirms an empty value is accepted.
+- **State change:** clears City, city options and results; City disabled until a state is chosen and while its cities load. **City change:** clears results. Stale responses (cities of an earlier state, a search started before the state or city changed) are discarded.
+- **Caching:** insurers per policyStr, states once, cities per state, for the session.
+- **Success check:** `status === "SUCCESS"` and `data` an array, otherwise the API message (or a safe default) with Retry. Each dropdown has its own loading text, error and Retry.
+
+### Display
+- Results: Hospital Code, Hospital Name, Address (address1, address2), City, State, District, Pincode, Hospital Zone, Location Class, Number of Beds, Preauth Contact, Preauth Email, Query Contact, Query Email, plus Directions (built from name and address) and View Details.
+- Details drawer: Hospital information, Address details, Contact details, Network / reference information, and Other fields (any returned field not listed). Null shows `-`. Unsafe website URLs are shown as text, not links.
+- **Bank and tax fields** (bank name, account number, branch, account type, IFSC, MICR, cheque in favour of, PAN, TAN, service tax no.) are **not shown** to agents (`SHOW_BANK_DETAILS = false`) until it is confirmed they may see them.
+
+### Tests run (local stub)
+| Scenario | Result |
+|---|---|
+| Page open | `GET underwriters?policyStr=123%7C397%7C398` and `GET states`, Bearer; both show loading text |
+| Duplicate / ID-less insurers | shown once / skipped |
+| Search with nothing chosen | "Select a state.", name required; 0 calls |
+| Select state | City disabled with "Loading cities", then `GET cities?stateId=22` |
+| Slow state then another state | only the newer state's cities shown |
+| Cities HTTP 500 / empty | error with Retry / "No cities available", City disabled |
+| Search | one `GET hospitalNetwork?stateId=22&city=VIZAG+%26+CO&hospitalName=ananya` (two submits in the same tick) |
+| Results | 13 rows; null fields `-`; insurer chip "(not applied)" |
+| Details | 4 groups + Other fields; no PAN or bank data; `javascript:` website not linked |
+| City change / state change | results cleared; state change also clears City |
+| Slow search, then city cleared | late results discarded |
+| HTTP 500, `FAILURE`, empty | error + Retry / API message / empty state; Retry re-sends the same query |
+| Leave and return | 0 new master-data calls |
+| HTTP 401 | signed out to login |
+| Sign in again with states and insurers failing | refetched; errors with Retry; Retry recovers |
+| Mobile, tablet | no page overflow |
+
+### Not confirmed: backend team
+1. Is `hospitalName` optional (empty value accepted)? Currently required.
+2. Is `city` matched by exact name? Cities are sent exactly as returned by `/api/cities`.
+3. Is there an insurer (uwId) filter for the hospital search, or another endpoint for insurer-specific network status?
+4. May agents see bank and tax details (account number, IFSC, PAN, TAN)? Currently hidden.
+5. Meaning of `"0"` in phone and fax fields (shown as returned) and of codes such as `hospclass`, `isPpn`, `nspCategories`, `nspSpecialities`.
+6. Is there server-side pagination for large result sets? None documented; results are paged in the browser.

@@ -1,6 +1,6 @@
 /* Network hospitals (screens2.js): insurer, state -> city (loaded), name search; quality and details drawers. */
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { useAuthed } from '../../auth/session';
+import { apiAuth, useAuthed } from '../../auth/session';
 import { CITIES, HOSPITALS, INSURERS, QUALITY, STATES } from '../../data/mock';
 import type { Hospital } from '../../data/types';
 import { Icon } from '../../components/ui/Icon';
@@ -11,6 +11,7 @@ import { safeUrl } from '../../lib/format';
 import { usePersisted } from '../../lib/persist';
 import { useBusy } from '../../lib/useAsync';
 import { call, simulate } from '../../services/http';
+import { AgentHospitalsApi } from './AgentHospitalsApi';
 
 /** `pin` is a Retail Agent filter; optional so older saved state still works. */
 interface HV { ins: string; st: string; city: string; name: string; pin?: string }
@@ -121,6 +122,8 @@ export function Hospitals() {
   const reset = () => { tok.current++; setF(DEF); setErr({}); setFailed(false); setCities({ state: 'idle', list: [] }); setSaved({ v: DEF, rows: null }); };
   const rows = saved.rows;
 
+  // API mode: the agent's search uses underwriters / states / cities / hospitalNetwork (apiAuth is fixed per build).
+  if (apiAuth && agent) return <AgentHospitalsApi />;
   return (
     <>
       <PageHead title="Network hospitals" sub="Find cashless network hospitals by state and city." />

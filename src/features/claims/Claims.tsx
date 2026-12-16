@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { CLAIM_STATUSES, M } from '../../data/mock';
 import type { Claim } from '../../data/types';
-import { useAuthed } from '../../auth/session';
+import { apiAuth, useAuthed } from '../../auth/session';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, CardError, CardSkeleton, EmptyState, Field, InlineError, Options, PageHead, Skeleton } from '../../components/ui/basics';
 import { DataTable } from '../../components/ui/DataTable';
@@ -18,6 +18,7 @@ import { useAsync, type Async } from '../../lib/useAsync';
 import { useData } from '../../services/store';
 import { ClaimCard } from '../dashboard/parts';
 import { useFocusIntent } from '../../lib/useFocusIntent';
+import { AgentClaimsApiSearch } from './agentClaims/AgentClaimsApiSearch';
 
 /* ---------- member: My claims ---------- */
 const FILTERS: [string, string, (x: Claim) => boolean][] = [
@@ -181,6 +182,9 @@ function ClaimSearch() {
 
 export function Claims() {
   const { role } = useAuthed();
-  useFocusIntent('claims', 'cqc');
+  const apiAgent = apiAuth && role === 'agent';
+  useFocusIntent('claims', apiAgent ? 'cl-empName' : 'cqc');
+  // Agent sign-in through the login API: claims come from the Claims Search API, never prototype data.
+  if (apiAgent) return <AgentClaimsApiSearch />;
   return isMember(role) ? <MyClaims /> : <ClaimSearch />;
 }

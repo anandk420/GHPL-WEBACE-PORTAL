@@ -1,7 +1,7 @@
 /* Claim details (screens1.js `SCREENS.claim`) with on-demand documents, letters and communication sections. */
 import { useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
-import { useAuthed } from '../../auth/session';
+import { apiAuth, useAuthed } from '../../auth/session';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, CardError, CardSkeleton, EmptyState, InfoRow, InlineError, Skeleton } from '../../components/ui/basics';
 import { Stepper } from '../../components/ui/charts';
@@ -13,6 +13,7 @@ import type { Claim } from '../../data/types';
 import { claimsFor } from '../../services/scope';
 import { financials, type ClaimDetail as ClaimRecord } from '../../services/claims';
 import { ClaimJourney } from './ClaimJourney';
+import { AgentClaimDetailsApi } from './agentClaims/AgentClaimDetailsApi';
 
 /* ---------- Retail Agent: grouped claim information (spec 3.4) ---------- */
 const NP = <span className="muted">Not provided</span>;
@@ -150,6 +151,13 @@ const Kpi = ({ icon, cls = '', l, v, small }: { icon: string; cls?: string; l: s
 
 export function ClaimDetail() {
   const { ccn = '' } = useParams();
+  const { role } = useAuthed();
+  // Agent sign-in through the login API: details come from the Claim Details API (ccn -> claimId).
+  if (apiAuth && role === 'agent') return <AgentClaimDetailsApi key={ccn} ccn={ccn} />;
+  return <PrototypeClaimDetail ccn={ccn} />;
+}
+
+function PrototypeClaimDetail({ ccn }: { ccn: string }) {
   const { go, role } = useAuthed();
   const agent = role === 'agent';
   const exists = !!findClaim(ccn) && claimsFor(role).some(c => c.ccn === ccn);

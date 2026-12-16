@@ -8,7 +8,6 @@
  * Request building and response handling only; no UI. Policy options come from the login response's
  * `policies` (no extra call); their value is the policy `ID`, never BASE_POLICY_ID or POLICYNO.
  */
-import type { AgentPolicy } from './auth';
 import { ApiError, apiRequest } from './http';
 
 export const ECARD_SEARCH_PATH = '/card/searchAgentCard';
@@ -59,38 +58,8 @@ export interface EcardSearchResponse {
   data: EcardRecord[];
 }
 
-/* ---------------------------------------------------------------- policy master (login response) */
-
-export interface PolicyOption { id: string; label: string }
-
-/** Usable policy ID: a finite number or a non-empty string. */
-const policyIdOf = (p: AgentPolicy): string | null => {
-  const x = p.ID;
-  if (typeof x === 'number' && Number.isFinite(x)) return String(x);
-  if (typeof x === 'string' && (x as string).trim()) return (x as string).trim();
-  return null;
-};
-
-/**
- * Dropdown options from the login policies, one per distinct `ID` (first occurrence wins), in the order
- * returned. Policies without an ID cannot be searched and are left out.
- */
-export function policyOptions(policies: readonly AgentPolicy[]): PolicyOption[] {
-  const seen = new Set<string>();
-  const out: PolicyOption[] = [];
-  for (const p of policies) {
-    const id = policyIdOf(p);
-    if (!id || seen.has(id)) continue;
-    seen.add(id);
-    const name = [p.POLICYHOLDERNAME, p.POLICYNO, p.POLICYCARDNAME].find(x => typeof x === 'string' && x.trim()) as string | undefined;
-    out.push({ id, label: `${name ?? 'Policy'} (ID ${id})` });
-  }
-  return out;
-}
-
-/** `policyStr` for a selection: '' means All policies (every distinct ID joined with "|"). */
-export const policyStrFor = (selected: string, options: readonly PolicyOption[]) =>
-  selected ? selected : options.map(o => o.id).join('|');
+/* Policy dropdown helpers live in policyMaster.ts (shared with Claims); re-exported for existing imports. */
+export { policyOptions, policyStrFor, type PolicyOption } from './policyMaster';
 
 /* ---------------------------------------------------------------- one-criterion search */
 

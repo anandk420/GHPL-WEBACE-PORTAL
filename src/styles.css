@@ -423,3 +423,11 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
 .ec-card{color:var(--link);font-variant-numeric:tabular-nums;letter-spacing:.02em}
 @media (max-width:1100px){.ec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ec-grid .ec-pol{grid-column:1/-1}}
 @media (max-width:820px){.ec-grid{grid-template-columns:1fr}}
+
+/* Claims (agent, Claims Search and Claim Details APIs) */
+.cl-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start}
+.cl-grid .fld{margin:0}
+.cl-neg{color:var(--err);font-weight:600}
+.cl-sub .tbl td,.cl-sub .tbl th{white-space:nowrap}
+@media (max-width:1100px){.cl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){.cl-grid{grid-template-columns:1fr}}

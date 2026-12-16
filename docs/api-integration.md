@@ -97,7 +97,7 @@ The backend host could not be reached from the build environment (DNS fails and 
 7. **Login-type flag:** the property name and values for AGENT and HR, for `resolveLoginRole`.
 
 ### Still on prototype data in API mode
-- All screens other than sign-in, the agent's Policy details (sections 2 and 3) and the agent's E-cards (section 4), including the dashboard figures.
+- All screens other than sign-in, the agent's Policy details (sections 2 and 3), E-cards (sections 4 and 5) and Claims (section 6), including the dashboard figures.
 - The My profile details. They show the prototype agent until a profile API is provided.
 
 ## 2. Agent Policies (Policy details): `POST {base}/agentServices/agentPolicies`
@@ -302,3 +302,72 @@ The spec states that the familyEcard response structure has not been provided, a
 4. The sample download URL uses **https**, but the API base is **http**: which is correct for the download host? Is CORS enabled on it for the portal's address?
 5. Does the URL return `application/pdf` with a `Content-Disposition` filename? (No filename will be hard-coded.)
 6. What does a failed download return? The sample shows `response.statusCode` and `response.errorMessage`.
+
+## 6. Claims search and claim details
+- `GET {base}/claims/claimList` and `POST {base}/claims/getClaimDetails`.
+- Screens: **Claims** in the agent's sidebar (`/claims`), and the existing claim-details page `/claims/:ccn`, which View Details opens. Both apply when signed in through the login API. Mock mode and other roles are unchanged.
+
+### Files
+- `src/services/claimsApi.ts` (new): `ClaimSearchParams`, `ClaimSearchResponse`, `ClaimSearchItem`, `ClaimDetailsRequest`, `ClaimDetailsResponse`, `ClaimDetailsData`, `ClaimSubHeadDetail`; `claimSearchQuery`, `searchClaims`, `claimIdFromCcn`, `getClaimDetails`, `loadClaimDetails` (cache), `clearClaimDetails`.
+- `src/services/policyMaster.ts` (new): `policyOptions` and `policyStrFor`, moved unchanged from `ecardSearch.ts` (which re-exports them) so E-Card Search and Claims share one implementation.
+- `src/features/claims/agentClaims/AgentClaimsApiSearch.tsx` (new): search form, results table, and the loading, empty and error states.
+- `src/features/claims/agentClaims/AgentClaimDetailsApi.tsx` (new): details page with sections and the expense breakdown table. Reuses `Section` from the Policy details screen.
+- `src/features/claims/Claims.tsx`, `src/features/claims/ClaimDetail.tsx`: render the API screens for `role === 'agent'` in API mode. The prototype details screen is now `PrototypeClaimDetail`, otherwise unchanged.
+- `src/auth/session.tsx`: clears the details cache on sign-in and sign-out. `src/styles.css`: `cl-*` classes.
+
+### Search request (GET, query parameters encoded by `URLSearchParams`, so `|` is sent as `%7C`)
+| Parameter | Source | Sent when |
+|---|---|---|
+| `policyStr` | All policies: distinct login-policy `ID`s joined with `\|`. One policy: its `ID` | always |
+| `agentCode` | login `permittedPolicy` | always |
+| `empName`, `policyNo`, `claimStatus`, `claimType`, `ghTsid` | form fields, trimmed | only when not empty |
+| `claimId` | Claim ID field; whole numbers only, otherwise a field error and no request | only when not empty |
+
+- Any combination of filters can be used, and a search with only the policy selection is allowed.
+- Claim status and claim type are free text, because no allowed values were supplied.
+- Reset clears every filter, the policy (back to All) and the results. It does not call the API.
+
+### Search response
+- Success needs `status === "SUCCESS"` and `data` to be an array; otherwise the API message (or a generic one) is shown with Retry.
+- Results use the shared table (10 per page, sortable) with the 16 specified columns plus View Details, the record count and a summary of the filters.
+- Dates show as 14-Nov-2026. `claimReqAmt` is shown in ₹ when numeric. `stateDesc` uses the portal's existing status badge (colour only; unknown statuses are neutral).
+- Nulls show "-". The full records are kept unchanged, and the table only displays them.
+
+### Details (POST `{ "claimId": <row ccn as a number> }`)
+- View Details opens `/claims/<ccn>`, and the details API is called there. `ccn` (not `ccno`) must be digits; a row whose `ccn` is not a whole number has View Details disabled. An invalid URL shows "Invalid claim ID" with no request.
+- A response needs a `data` object. Otherwise the API `message` (for example "Claim not found") is shown with Retry.
+- Sections: summary band, Claim overview, Policy information, Patient information, Insured person information, Claim financial summary, Expense breakdown.
+- **Expense breakdown:** every `claimSubHeadDetails` entry is its own row, so repeated heads stay separate. Negative amounts keep their sign and are highlighted. No totals are calculated.
+- **Caching:** details are cached per claim for the session. Back to claims keeps the search results. Refresh fetches again, and a failed refresh keeps the earlier details with a warning.
+- **Unchanged rules:** loading skeleton and one request at a time. HTTP 401 goes through the central sign-out on both screens.
+
+### Tests run (local stub)
+| Scenario | Result |
+|---|---|
+| Open Claims | 0 requests; 7 fields |
+| All policies, no filters | `GET ?policyStr=123%7C397%7C398&agentCode=ABC0010941`, `accept: */*`, Bearer |
+| Policy 397 + all six filters (with spaces) | only those parameters, trimmed; `claimId=2867436` |
+| Claim ID "12a" | field error, 0 requests |
+| Reset | fields, policy and results cleared, 0 requests |
+| Sample row | values and formats as above; nulls "-" |
+| Row with `ccn` "ABC" and nulls | View Details disabled; no raw null |
+| Empty / `FAILURE` / HTTP 500 | empty state / API message / generic message; Retry sends one request |
+| Slow search | skeleton, button disabled, one request |
+| 24 claims | 10 per page, "Showing 1 to 10 of 24" |
+| View Details | `POST {"claimId":2867436}` (number), `accept: */*`, Bearer; all sections and values shown |
+| Duplicate head with negative deduction | both rows shown, -₹12,856 kept |
+| Back / reopen / Refresh | results kept / cached / new request |
+| `data: null` with message | "Claim not found" with Retry |
+| HTTP 401 on search and on details | signed out, expired notice |
+| Sign in again | results and details cache cleared |
+| Tablet, mobile | no page overflow; expense table scrolls sideways |
+
+### Open questions for the backend team
+1. Are `claimStatus` and `claimType` free-text matches, or do they need exact values? A list of allowed values would allow dropdowns.
+2. What is GH TSID, and what format does it take?
+3. Is a search with no filters (policies only) supported for large agents? Is there a result limit or paging?
+4. Do the text filters match partially or exactly, and are they case-sensitive?
+5. `claimStatusId` in the details response holds status text ("PAYMENT INITIATED"). Is that intended?
+6. In the sample, `patientGhCardId` equals `insuredGhCardId` (GHNAHYD06676679), while the search row's `patientCardId` is GHNAHYD06676680. Which is the patient's card?
+7. What do details failures return (unknown claim, claim not in the agent's scope): which HTTP status, and what body?
+8. Are repeated sub-heads (same head and ID) separate entries by design?

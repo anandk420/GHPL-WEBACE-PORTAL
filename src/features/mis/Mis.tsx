@@ -6,15 +6,20 @@ import { Icon } from '../../components/ui/Icon';
 import { Badge, CardError, CardSkeleton, EmptyState, ErrorState, Field, InfoRow, Options, PageHead, Skeleton } from '../../components/ui/basics';
 import { Bars } from '../../components/ui/charts';
 import { DataTable } from '../../components/ui/DataTable';
-import { ModalBody, ModalFoot, useCsvExport, useModal } from '../../components/ui/overlays';
+import { ModalBody, ModalFoot, useCsvExport, useModal, useToast } from '../../components/ui/overlays';
 import { dt, exportCSV, inr } from '../../lib/format';
 import { usePersisted } from '../../lib/persist';
 import { useAsync, useBusy } from '../../lib/useAsync';
 import { call, simulate } from '../../services/http';
-import { misRecs, type MisRec } from '../../services/claims';
+import { type MisRec } from '../../services/claims';
+import { earliestClaim, loadSavedFilters, PRESETS, presetRange, runClaimsReport, storeSavedFilters, toSaved, type MisFilter, type SavedFilter } from '../../services/mis';
+import { policiesFor } from '../../services/scope';
+import { setPersisted } from '../../lib/persist';
+import { AgentOverview, type OpenClaims } from './AgentMis';
 
-interface MisV { from: string; to: string; ty: string; st: string[]; id: string; mob: string; em: string }
-const DEF: MisV = { from: '2026-07-01', to: '2026-12-10', ty: '', st: [], id: '', mob: '', em: '' };
+type MisV = MisFilter;
+const DEF: MisV = { from: '2026-07-01', to: '2026-12-10', ty: '', st: [], id: '', mob: '', em: '', ins: '', ptype: '', pst: '', preset: 'custom' };
+type Saved = { v: MisV; rows: MisRec[] | null; ctx?: string };
 type Err = Partial<Record<'mf' | 'mt' | 'mid' | 'mmo' | 'mem', string>>;
 
 function MisDetail({ r, close }: { r: MisRec; close: () => void }) {
@@ -43,16 +48,44 @@ function MisDetail({ r, close }: { r: MisRec; close: () => void }) {
   );
 }
 
+/** Applied-filter chips so it is always clear why records are shown (6.3, 6.4). */
+const activeChips = (v: MisV) => [
+  `Intimated ${dt(v.from)} to ${dt(v.to)}`, v.ty && `Type: ${v.ty === '1' ? 'Cashless' : 'Reimbursement'}`, v.st.length && `Status: ${v.st.join(', ')}`,
+  v.id && `Claim ID: ${v.id}`, v.ins && `Insurer: ${v.ins}`, v.ptype && `Policy type: ${v.ptype}`, v.pst && `Policy status: ${v.pst}`,
+].filter(Boolean) as string[];
+
 function ClaimsReport() {
-  const { role, can } = useAuthed();
-  const modal = useModal(), csv = useCsvExport();
-  const [saved, setSaved] = usePersisted<{ v: MisV; rows: MisRec[] | null }>('mis.claims', { v: DEF, rows: null });
-  const [f, setF] = useState<MisV>(saved.v);
+  const { role, can, user } = useAuthed();
+  const agent = role === 'agent';
+  const modal = useModal(), csv = useCsvExport(), toast = useToast();
+  const [saved, setSaved] = usePersisted<Saved>('mis.claims', { v: DEF, rows: null });
+  const [f, setF] = useState<MisV>({ ...DEF, ...saved.v });
+  const [sf, setSf] = useState<SavedFilter[]>(() => (agent ? loadSavedFilters(user.code) : []));
+  const [sfPick, setSfPick] = useState('');
+  const [sfName, setSfName] = useState('');
+  const pols = policiesFor(role);
   const [adv, setAdv] = useState(false);
   const [err, setErr] = useState<Err>({});
   const [failed, setFailed] = useState(false);
   const [busy, run] = useBusy();
-  const set = (k: keyof MisV) => (e: { target: { value: string } }) => setF(x => ({ ...x, [k]: e.target.value }));
+  const set = (k: keyof MisV) => (e: { target: { value: string } }) => setF(x => ({ ...x, [k]: e.target.value, ...(k === 'from' || k === 'to' ? { preset: 'custom' } : {}) }));
+  const pickPreset = (k: string) => setF(x => ({ ...x, preset: k, ...(presetRange(k) ?? {}) }));
+  const persistSf = (list: SavedFilter[]) => { setSf(list); storeSavedFilters(user.code, list); };
+  const saveSf = () => {
+    const name = sfName.trim();
+    if (!name) { toast('err', 'Name the filter set', 'Enter a name before saving.'); return; }
+    const exists = sf.some(x => x.name === name);
+    persistSf([...sf.filter(x => x.name !== name), toSaved(name, f)]); setSfPick(name); setSfName('');
+    toast('ok', exists ? 'Saved filters updated' : 'Filters saved', `${name}. Claim ID, mobile and email are not saved.`);
+  };
+  const applySf = () => {
+    const x = sf.find(y => y.name === sfPick); if (!x) return;
+    const range = x.preset && x.preset !== 'custom' ? presetRange(x.preset) : null;
+    setF(cur => ({ ...cur, ...x, ...(range ?? {}), st: [...x.st], id: '', mob: '', em: '' }));
+    toast('info', 'Saved filters applied', `${x.name}. Select Search to run the report.`);
+  };
+  const updateSf = () => { if (!sfPick) return; persistSf(sf.map(x => (x.name === sfPick ? toSaved(sfPick, f) : x))); toast('ok', 'Saved filters updated', sfPick); };
+  const deleteSf = () => { if (!sfPick) return; persistSf(sf.filter(x => x.name !== sfPick)); toast('info', 'Saved filters removed', sfPick); setSfPick(''); };
   const toggleSt = (s: string) => setF(x => ({ ...x, st: x.st.includes(s) ? x.st.filter(y => y !== s) : [...x.st, s] }));
 
   const search = async (e?: FormEvent) => {
@@ -69,7 +102,7 @@ function ClaimsReport() {
     setFailed(false);
     try { await run(() => simulate(900)); } catch { setFailed(true); return; }
     const v = f;
-    setSaved({ v, rows: misRecs(role).filter(r => r.intimation_DATE >= v.from && r.intimation_DATE <= v.to && (!v.ty || r.claim_TYPE === (v.ty === '1' ? 'CASHLESS' : 'REIMBURSEMENT')) && (!v.st.length || v.st.includes(r.status)) && (!v.id || r.ccn_NO.endsWith(v.id))) });
+    setSaved({ v, rows: runClaimsReport(role, agent ? v : { ...v, ins: '', ptype: '', pst: '' }) });
   };
   const reset = () => { setF(DEF); setErr({}); setFailed(false); setSaved({ v: DEF, rows: null }); };
   const rows = saved.rows;
@@ -82,6 +115,8 @@ function ClaimsReport() {
       <form className="card mb16" onSubmit={search} noValidate>
         <div className="card-h"><h2>Report filters</h2><button type="button" className="btn ghost sm" aria-expanded={adv} onClick={() => setAdv(a => !a)}><Icon name="sliders" /> Advanced filters</button></div>
         <div className="card-b">
+          {agent && <div className="row wrap gap8 mb16"><span className="small muted">Period</span>
+            <div className="seg" role="group" aria-label="Date range">{PRESETS.map(([k, l]) => <button type="button" key={k} aria-pressed={f.preset === k} aria-selected={f.preset === k} onClick={() => pickPreset(k)}>{l}</button>)}</div></div>}
           <div className="filters">
             <Field id="mf" label="Intimation from" error={err.mf}><input className={`inp ${bad('mf')}`} type="date" id="mf" value={f.from} onChange={set('from')} /></Field>
             <Field id="mt" label="Intimation to" error={err.mt}><input className={`inp ${bad('mt')}`} type="date" id="mt" value={f.to} onChange={set('to')} /></Field>
@@ -93,6 +128,11 @@ function ClaimsReport() {
             <Field id="mid" label="Claim ID" error={err.mid}><input className={`inp ${bad('mid')}`} id="mid" value={f.id} onChange={set('id')} inputMode="numeric" placeholder="Claim ID" /></Field>
             <Field id="mmo" label="Mobile number" error={err.mmo}><input className={`inp ${bad('mmo')}`} id="mmo" value={f.mob} onChange={set('mob')} inputMode="numeric" maxLength={10} placeholder="10-digit mobile" /></Field>
             <Field id="mem" label="Email" error={err.mem}><input className={`inp ${bad('mem')}`} id="mem" value={f.em} onChange={set('em')} placeholder="name@example.org" /></Field>
+            {agent && <>
+              <Field id="mins" label="Insurer"><select className="sel" id="mins" value={f.ins ?? ''} onChange={set('ins')}><Options list={[...new Set(pols.map(p => p.insurer))]} placeholder="--All--" /></select></Field>
+              <Field id="mpt" label="Policy type"><select className="sel" id="mpt" value={f.ptype ?? ''} onChange={set('ptype')}><Options list={[...new Set(pols.map(p => p.ptype))]} placeholder="--All--" /></select></Field>
+              <Field id="mps" label="Policy status"><select className="sel" id="mps" value={f.pst ?? ''} onChange={set('pst')}><Options list={['Active', 'Expired', 'Upcoming']} placeholder="--All--" /></select></Field>
+            </>}
           </div>
           <div className={`filters mt16 ${adv ? '' : 'hide'}`}>
             <Field id="mlt" label="Letter name"><input className="inp" id="mlt" placeholder="Letter name" /></Field>
@@ -107,13 +147,25 @@ function ClaimsReport() {
             <button type="button" className="btn sec" onClick={reset}><Icon name="x" /> Reset</button>
             <button className={`btn pri ${busy ? 'busy' : ''}`} type="submit"><Icon name="search" /> Search</button>
           </div>
+          {agent && <div className="row wrap gap8 mt16" style={{ borderTop: '1px solid var(--border)', paddingTop: 16, alignItems: 'flex-end' }}>
+            <Field id="msf" label="Saved filters"><select className="sel" id="msf" value={sfPick} onChange={e => setSfPick(e.target.value)}><Options list={sf.map(x => x.name)} placeholder={sf.length ? 'Choose saved filters' : 'None saved yet'} /></select></Field>
+            <button type="button" className="btn sec sm" disabled={!sfPick} onClick={applySf}>Apply</button>
+            <button type="button" className="btn sec sm" disabled={!sfPick} onClick={updateSf}>Update</button>
+            <button type="button" className="btn ghost sm" disabled={!sfPick} onClick={deleteSf}><Icon name="trash" /> Delete</button>
+            <span className="grow" />
+            <Field id="msn" label="Save current filters as"><input className="inp" id="msn" value={sfName} maxLength={40} onChange={e => setSfName(e.target.value)} placeholder="e.g. Monthly pending" /></Field>
+            <button type="button" className="btn sec sm" onClick={saveSf}><Icon name="plus" /> Save</button>
+          </div>}
         </div>
       </form>
       <div id="misres">
         {busy ? <CardSkeleton n={6} /> : failed ? <CardError onRetry={() => search()} /> : rows && (
           <div className="card">
             <div className="card-h"><h2>{rows.length} record{rows.length === 1 ? '' : 's'}</h2>
-              {can('mis', 'export') && <button className="btn sec sm" onClick={exp} disabled={!rows.length}><Icon name="download" /> Export all fields</button>}</div>
+              <div className="row wrap gap8">
+                {agent && saved.ctx && <span className="chip">Report: {saved.ctx}<button aria-label="Clear report label" onClick={() => setSaved(x => ({ ...x, ctx: undefined }))}><Icon name="x" /></button></span>}
+                {agent && activeChips(saved.v).map(c => <span key={c} className="chip">{c}</span>)}
+                {can('mis', 'export') && <button className="btn sec sm" onClick={exp} disabled={!rows.length}><Icon name="download" /> Export all fields</button>}</div></div>
             <div className="card-b flush">
               <DataTable rows={rows} rowKey={r => r.ccn_NO} empty={<EmptyState icon="chart" title="No matching claims" sub="Widen the date range or clear the status filter. No file is created when there are no records." />} cols={[
                 { k: 'ccn_NO', l: 'Claim number', cls: 'nw' }, { k: 'claimant_NAME', l: 'Claimant', cls: 'mw' }, { k: 'cardid', l: 'Card ID', cls: 'nw' },
@@ -159,18 +211,26 @@ function CommLog() {
 
 export function Mis() {
   const { role, user } = useAuthed();
-  const [tab, setTab] = usePersisted<'claims' | 'comm'>('mis.tab', 'claims');
+  const agent = role === 'agent';
+  const [tab, setTab] = usePersisted<'overview' | 'claims' | 'comm'>('mis.tab', agent ? 'overview' : 'claims');
+  /** Overview drill-down into the existing claims report, covering every intimation date up to today. */
+  const openClaims: OpenClaims = (st, label) => {
+    const v: MisV = { ...DEF, from: earliestClaim(role), to: DEF.to, st, preset: 'custom' };
+    setPersisted<Saved>('mis.claims', { v, rows: runClaimsReport(role, v), ctx: label });
+    setTab('claims');
+  };
   return (
     <>
       <PageHead title="MIS reports" sub="Generate claims and communication reports for your portfolio." />
       <div className="row mb16 wrap">
         <div className="seg" role="tablist">
+          {agent && <button role="tab" aria-selected={tab === 'overview'} onClick={() => setTab('overview')}>Overview</button>}
           <button role="tab" aria-selected={tab === 'claims'} onClick={() => setTab('claims')}>Claims report</button>
           <button role="tab" aria-selected={tab === 'comm'} onClick={() => setTab('comm')}>Communication log</button>
         </div>
         <span className="chip"><Icon name="user" /> {role === 'agent' ? 'Agent code' : 'User code'}: {user.code}</span>
       </div>
-      {tab === 'claims' ? <ClaimsReport /> : <CommLog />}
+      {tab === 'overview' && agent ? <AgentOverview openClaims={openClaims} /> : tab === 'comm' ? <CommLog /> : <ClaimsReport />}
     </>
   );
 }

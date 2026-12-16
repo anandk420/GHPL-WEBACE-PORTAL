@@ -182,3 +182,51 @@ Sections with no data are omitted. Specialities, facilities, emergency services 
   - working hours
 - **Location data:** hospital latitude and longitude, plus a nearby search (lat, long, radius 5, 10, 25 or 50 km) for Nearby and Distance.
 - **Search endpoint:** PIN-code and name-only parameters on the hospital search endpoint (in mock mode, filtering happens on the client side).
+
+## Page 5: MIS reports (done)
+The Retail Agent gets a new **Overview** tab, which is the default for the agent. The Claims report and Communication log tabs keep working as before, and other roles are unchanged. Logic is in `services/mis.ts`; the overview and report views are in `features/mis/AgentMis.tsx`.
+
+### Interactive overview (6.1, 6.4)
+Every figure is computed from the same records its drill-down shows.
+
+| Figure | Data | Drill-down |
+|---|---|---|
+| Active policies | the policy's `active` / `expired` flags, `policyStatus` | the policy report filtered to Active |
+| Pending claims | statuses Claim Received, Under Process, Query Raised, Deficiency | the existing Claims report with those statuses, covering every intimation date up to today. A "Report: Pending claims" chip keeps the context visible |
+| Renewals due | Customers with status `Renewal due` | the renewals report, with "Open in Customers" when the role can open Customers |
+| Members covered | role-scoped members | the members report, filterable by policy |
+| Net premium by insurer | the policy `net` field | the policy-level breakdown for the chosen insurer |
+
+### Report categories (6.2)
+These categories are shown, each with a short description: Policy reports, Premium reports, Member reports and Claims reports.
+
+- The Claims category entries (claim status, settlement, rejection, pending) open the existing Claims report with the matching statuses, so no duplicate report is created.
+- Each report view shows its context, can be filtered (status, insurer or policy) and has an export that is permission-checked. The export file ends with the applied filter and the export time.
+- **Not shown (no data):**
+  - Policy issuance, premium collection and premium outstanding.
+  - Additions and deletions: there is no member status or change date.
+  - All E-card reports.
+  - Agent-wise business and monthly production.
+
+### Advanced filters (6.3), on the Claims report
+- **Period presets:** Today, This week (starting Monday), This month, Last month and Custom. Presets are worked out from the app's configured "today".
+- **New filters:** Insurer, Policy type and Policy status. Claim status (multi-select) and Reset already existed.
+- **Active filters:** shown as chips in the results header.
+- **Saved filters:** save under a name, apply, update and delete.
+  - There is no server-side store yet, so they live in this browser's localStorage under the user's code.
+  - Only filter dimensions are saved. Claim ID, mobile, email and report data are never saved.
+  - A saved preset re-applies as a relative range.
+- **Not built:** Agent / sub-agent, City, State and Branch filters, because the data has no such dimensions for the agent portfolio.
+
+### Backend dependencies (page 5)
+- **Saved filters:** a server-side store (create, list, update, delete per user), to replace the browser storage.
+- **Missing reports:**
+  - premium collection and outstanding
+  - policy issuance dates
+  - member additions and deletions with dates
+  - e-card generation status
+  - agent and sub-agent hierarchy
+  - production by month
+  - branch, city and state dimensions
+- **Server-side work:** report aggregation and filtering endpoints. Filters currently run on the client side.
+- **Business confirmation:** the definitions of "pending claim" (the statuses above) and "premium" (policy `net`).

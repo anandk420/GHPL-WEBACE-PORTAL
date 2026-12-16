@@ -374,6 +374,8 @@ body.collapsed .sb-user>div:not(.avatar){display:none}body.collapsed .sb-user{ju
 .brand-logo img{display:block;width:auto;max-width:100%}
 /* Compact spots trim the transparent margin on the right of the image (artwork ends at x=206 of 250): width = height x 206/80 */
 .sb-logo{padding:3px 5px}.sb-logo img{height:34px;width:88px;object-fit:cover;object-position:left center}
+.sb-brand .sb-logo img{height:44px;width:113px} /* logo on its own in the sidebar: larger, same trim ratio */
+body.collapsed .sb-brand .sb-logo img{height:34px;width:27px} /* collapsed: emblem only */
 body.collapsed .sb-logo{padding:3px}
 body.collapsed .sb-logo img{width:27px} /* emblem only (x 0 to 63 of 250), same scale */
 .tb-logo{padding:2px 4px}.tb-logo img{height:30px;width:77px;object-fit:cover;object-position:left center}

@@ -8,7 +8,7 @@ import { BrandLogo } from '../components/BrandLogo';
 import { initials } from '../lib/format';
 import { useMobile } from '../lib/useMedia';
 import { Copyright } from '../components/Copyright';
-import type { MenuItem } from '../data/types';
+import type { MenuItem, RoleId } from '../data/types';
 
 /** Current menu from the URL; claim details live under Claims. */
 function useCurrent() {
@@ -32,14 +32,21 @@ function usePop() {
   return { open, setOpen, ref };
 }
 
+/**
+ * Menus left out of a role's navigation (sidebar and the mobile "More" sheet) while the role keeps access:
+ * the page stays reachable from its links, e.g. the agent dashboard's "Contact support".
+ */
+const NAV_HIDDEN: Partial<Record<RoleId, string[]>> = { agent: ['support'] };
+const inNav = (role: RoleId, menuId: string) => !NAV_HIDDEN[role]?.includes(menuId);
+
 function Sidebar() {
-  const { allowed, go } = useAuthed();
+  const { allowed, go, role } = useAuthed();
   const { id } = useCurrent();
-  const menus = MENUS.filter(m => allowed(m.id));
+  const menus = MENUS.filter(m => allowed(m.id) && inNav(role, m.id));
   const groups = [...new Set(menus.map(m => m.g))];
   return (
     <aside className="sb" aria-label="Main navigation">
-      <div className="sb-brand"><BrandLogo className="sb-logo" /><div><div className="brand-t">Good Health</div><div className="brand-s">TPA customer portal</div></div></div>
+      <div className="sb-brand"><BrandLogo className="sb-logo" /></div>
       <nav className="sb-nav">
         {groups.map(g => (
           <div key={g}>
@@ -127,10 +134,10 @@ function Topbar() {
 
 const BN_SKIP = ['dashboard', 'profile', 'support'];
 function BottomNav() {
-  const { allowed, go } = useAuthed();
+  const { allowed, go, role } = useAuthed();
   const { id } = useCurrent();
   const [sheet, setSheet] = useState(false);
-  const menus = MENUS.filter(m => allowed(m.id));
+  const menus = MENUS.filter(m => allowed(m.id) && inNav(role, m.id));
   const main = [M.dashboard, ...menus.filter(m => !BN_SKIP.includes(m.id)).slice(0, 3)].filter(m => allowed(m.id));
   const short = (m: MenuItem) => (m.id === 'dashboard' ? 'Home' : m.l.replace('Network ', '').replace(' details', '').replace('Intimate a claim', 'New claim'));
   const nav = (r: string) => { setSheet(false); go(r); };

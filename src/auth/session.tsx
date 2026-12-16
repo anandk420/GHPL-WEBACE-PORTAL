@@ -1,19 +1,32 @@
 /* Signed-in session, theme, sidebar state and permission checks (prototype `S`, `allowed`, `can`). */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ROLES, USERS } from '../data/mock';
 import type { Right, RoleId, User } from '../data/types';
 import { PERMS } from '../services/admin';
 import { useData } from '../services/store';
 import { clearPersisted } from '../lib/persist';
 import { useModal } from '../components/ui/overlays';
+import { config } from '../config/env';
+import { clearAuth, isTokenExpired, loadAuth, saveAuth, tokenExpiry, type AgentPolicy, type AuthSession } from '../services/auth';
+import { setAuthHooks } from '../services/http';
+
+/** True when sign-in goes through the backend login API (VITE_DATA_SOURCE=api). Mock mode keeps the demo roles. */
+export const apiAuth = config.dataSource === 'api';
 
 interface SessionCtx {
   role: RoleId | null;
   user: User | null;
   theme: 'light' | 'dark';
   collapsed: boolean;
+  /** Prototype (mock mode) sign-in by role. */
   login: (role: RoleId) => void;
+  /** Sign-in with a successful login API session. */
+  signIn: (s: AuthSession) => void;
+  /** Policy master data from the login response (empty in mock mode). Reuse it instead of re-fetching. */
+  policies: AgentPolicy[];
+  /** Account details from the login response (null in mock mode). Never contains the token. */
+  account: AuthSession['user'] | null;
   logout: () => void;
   toggleTheme: () => void;
   toggleCollapsed: () => void;
@@ -33,11 +46,18 @@ const read = <T,>(k: string, d: T): T => { try { const x = localStorage.getItem(
 export function SessionProvider({ children }: { children: ReactNode }) {
   useData();
   const nav = useNavigate();
+  const loc = useLocation();
   const modal = useModal();
+  // API mode: the session is the stored login response (restored only while its token is unexpired).
+  const [auth, setAuth] = useState<AuthSession | null>(() => (apiAuth ? loadAuth() : null));
   const [role, setRole] = useState<RoleId | null>(() => {
+    if (apiAuth) return loadAuth()?.role ?? null;
     const r = sessionStorage.getItem(KEY) as RoleId | null;
     return r && ROLES.some(x => x.id === r) ? r : null;
   });
+  const authRef = useRef(auth); authRef.current = auth;
+  const locRef = useRef(loc.pathname); locRef.current = loc.pathname;
+  const expiring = useRef(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => read('gh-theme', 'light'));
   const [collapsed, setCollapsed] = useState<boolean>(() => read('gh-collapsed', false));
   const dirty = useRef(false);
@@ -56,20 +76,62 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [modal]);
 
   const login = useCallback((r: RoleId) => { clearPersisted(); sessionStorage.setItem(KEY, r); setRole(r); nav('/dashboard'); }, [nav]);
-  const logout = useCallback(() => guard(() => { clearPersisted(); sessionStorage.removeItem(KEY); setRole(null); nav('/login'); }), [guard, nav]);
+  const signIn = useCallback((s: AuthSession) => {
+    clearPersisted(); saveAuth(s); expiring.current = false;
+    sessionStorage.setItem(KEY, s.role); setAuth(s); setRole(s.role); nav('/dashboard');
+  }, [nav]);
+  /** Clears every trace of the signed-in session: token, account, policy master data and screen state. */
+  const endSession = useCallback(() => { clearPersisted(); clearAuth(); sessionStorage.removeItem(KEY); setAuth(null); setRole(null); }, []);
+  const logout = useCallback(() => guard(() => { endSession(); nav('/login'); }), [guard, nav, endSession]);
+
+  /** One path for an expired or rejected token: clear the session once and return to sign-in. */
+  const handleExpiry = () => {
+    if (expiring.current || !authRef.current) return; // already handled, or nothing to end: no loops
+    expiring.current = true;
+    dirty.current = false;
+    endSession();
+    if (locRef.current !== '/login') nav('/login', { replace: true, state: { expired: true } });
+  };
+
+  // Central API auth: header for authenticated calls, and one session-expiry path for HTTP 401.
+  // Registered during render (not in an effect) so it is in place before any screen's first request:
+  // child effects run before this provider's effects.
+  {
+    setAuthHooks({
+      authHeader: () => {
+        const a = authRef.current?.auth;
+        if (!a || isTokenExpired(a.accessToken)) return null;
+        return `${a.tokenType} ${a.accessToken}`;
+      },
+      onUnauthorized: () => handleExpiry(),
+    });
+  }
   const go = useCallback((path: string) => guard(() => { nav(path.startsWith('/') ? path : '/' + path); window.scrollTo(0, 0); }), [guard, nav]);
 
+  // End the session when the token's own expiry time passes, even if no request is made meanwhile.
+  useEffect(() => {
+    const exp = auth ? tokenExpiry(auth.auth.accessToken) : null;
+    if (exp === null) return;
+    const t = setTimeout(() => handleExpiry(), Math.max(0, Math.min(exp - Date.now(), 2 ** 31 - 1)));
+    return () => clearTimeout(t);
+  }, [auth]);
+
   const value = useMemo<SessionCtx>(() => ({
-    role, user: role ? USERS[role] : null, theme, collapsed, login, logout, dirty, go,
+    role, theme, collapsed, login, signIn, logout, dirty, go,
+    user: !role ? null : auth ? { name: auth.user.name || auth.user.username || 'Agent', org: auth.user.uwName ?? '', code: '', id: auth.user.username ?? undefined } : USERS[role],
+    policies: auth?.policies ?? [], account: auth?.user ?? null,
     toggleTheme: () => setTheme(t => (t === 'dark' ? 'light' : 'dark')),
     toggleCollapsed: () => setCollapsed(c => !c),
     allowed: id => !!role && !!PERMS[role]?.[id]?.includes('access'),
     can: (id, r) => !!role && !!PERMS[role]?.[id]?.includes(r),
   // PERMS is a live binding that changes when an admin saves; useData() re-renders this provider.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [role, theme, collapsed, login, logout, go, PERMS]);
+  }), [role, auth, theme, collapsed, login, signIn, logout, go, PERMS]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
+
+/** Policy master data from the login response. Use for policy dropdowns once their screen's API is integrated. */
+export const usePolicyMaster = () => useSession().policies;
 
 /** Session with a signed-in user; only used inside the authenticated shell. */
 export const useAuthed = () => {

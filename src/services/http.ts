@@ -10,12 +10,62 @@ export function simulate(ms: number): Promise<void> {
   });
 }
 
-/** Real API call, used when VITE_DATA_SOURCE=api. Endpoints are filled in once the Spring Boot contract is confirmed. */
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(config.apiBaseUrl + path, { credentials: 'include', ...init });
-  if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
-  return res.json() as Promise<T>;
+/* ---------------------------------------------------------------------------------------------
+ * Central API client. Every backend call goes through `apiRequest`, which:
+ *  - prefixes VITE_API_BASE_URL (no hardcoded hosts),
+ *  - adds the session's `Authorization` header for authenticated calls,
+ *  - routes HTTP 401 on authenticated calls to one session-expiry handler (registered by the session),
+ *  - turns failures into `ApiError` with a user-safe message (never a stack trace or the token).
+ * --------------------------------------------------------------------------------------------- */
+
+export class ApiError extends Error {
+  /** `status` 0 means the server could not be reached (network or CORS failure). */
+  constructor(public status: number, message: string, public body?: unknown) { super(message); this.name = 'ApiError'; }
 }
+
+interface AuthHooks {
+  /** Full Authorization header value (e.g. "Bearer <jwt>"), or null when there is no valid session. */
+  authHeader: () => string | null;
+  /** Called once per expiry: clear the session and return to sign-in. */
+  onUnauthorized: () => void;
+}
+let hooks: AuthHooks = { authHeader: () => null, onUnauthorized: () => {} };
+/** Registered by the session provider, so the client never imports session state directly. */
+export const setAuthHooks = (h: AuthHooks) => { hooks = h; };
+
+/** Backend message from an error body such as `{ "status": 401, "message": "Invalid or expired token" }`. */
+const messageOf = (body: unknown): string | undefined => {
+  const m = body && typeof body === 'object' ? (body as { message?: unknown }).message : undefined;
+  return typeof m === 'string' && m.trim() ? m : undefined;
+};
+
+export async function apiRequest<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, opts: { body?: unknown; auth?: boolean } = {}): Promise<T> {
+  const auth = opts.auth !== false;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth) {
+    const h = hooks.authHeader();
+    if (!h) { hooks.onUnauthorized(); throw new ApiError(401, 'Your session has expired. Please sign in again.'); }
+    headers.Authorization = h;
+  }
+  let res: Response;
+  try {
+    res = await fetch(config.apiBaseUrl + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+  } catch {
+    throw new ApiError(0, 'We could not reach the server. Check your connection and try again.');
+  }
+  const text = await res.text();
+  let data: unknown = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!res.ok) {
+    if (res.status === 401 && auth) hooks.onUnauthorized();
+    throw new ApiError(res.status, messageOf(data) ?? (res.status >= 500 ? 'The server could not complete the request. Please try again later.' : `Request failed (${res.status}).`), data);
+  }
+  return data as T;
+}
+
+/** Authenticated GET (kept for existing callers). */
+export const apiGet = <T,>(path: string) => apiRequest<T>('GET', path);
 
 /** Runs the mock implementation after a simulated delay, or the real call in API mode. */
 export async function call<T>(ms: number, mock: () => T, api?: () => Promise<T>): Promise<T> {

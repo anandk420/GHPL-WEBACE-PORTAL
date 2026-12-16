@@ -2,7 +2,8 @@ export type RoleId = 'insured' | 'agent' | 'emp' | 'hr' | 'provider' | 'insurer'
 export type Right = 'access' | 'view' | 'create' | 'edit' | 'delete' | 'approve' | 'export';
 
 export interface Role { id: RoleId; label: string; icon: string; mobile: string; desc: string }
-export interface User { name: string; org: string; code: string }
+/** `id` is the backend username when signed in through the login API. */
+export interface User { name: string; org: string; code: string; id?: string }
 export interface MenuItem { id: string; l: string; i: string; g: string; p?: string; r: Right[] }
 /** role -> menuId -> granted rights. Roles created in the admin screen use string ids. */
 export type Perms = Record<string, Record<string, Right[]>>;

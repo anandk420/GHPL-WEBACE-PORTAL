@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { M, MENUS, NOTIFS, ROLES } from '../data/mock';
-import { useAuthed } from '../auth/session';
+import { apiAuth, useAuthed } from '../auth/session';
 import { Icon, Logo } from '../components/ui/Icon';
 import { initials } from '../lib/format';
 import { useMobile } from '../lib/useMedia';
@@ -149,7 +149,8 @@ function Topbar() {
           <div className="crumb grow">{menu && <>{menu.g} <Icon name="chevr" /> </>}<b>{title}</b></div>
         </>
       )}
-      <RolePreview />
+      {/* Role preview is a prototype tool: with the login API the role comes from the backend. */}
+      {!apiAuth && <RolePreview />}
       {!mobile && <button className="icon-btn" aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} onClick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size="l" /></button>}
       <Notifications />
       <ProfileMenu />

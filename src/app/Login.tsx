@@ -2,7 +2,9 @@
 import { useState, type FormEvent } from 'react';
 import { ROLES } from '../data/mock';
 import type { RoleId } from '../data/types';
-import { useSession } from '../auth/session';
+import { apiAuth, useSession } from '../auth/session';
+import { useLocation } from 'react-router-dom';
+import { clearAuth, loginApi, LoginError } from '../services/auth';
 import { Icon, Logo } from '../components/ui/Icon';
 import { useBusy } from '../lib/useAsync';
 import { simulate } from '../services/http';
@@ -45,7 +47,8 @@ function SignInHelp({ close, title }: { close: () => void; title: 'help' | 'rese
 }
 
 export function Login() {
-  const { login } = useSession();
+  const { login, signIn } = useSession();
+  const expired = !!(useLocation().state as { expired?: boolean } | null)?.expired;
   const modal = useModal();
   const [mobile, setMobile] = useState(remembered);
   const [remember, setRemember] = useState(() => !!remembered());
@@ -65,6 +68,20 @@ export function Login() {
     if (!pw) e2.p = 'Enter your password.';
     setErr(e2);
     if (e2.m || e2.p) return;
+    const keepId = () => { try { if (remember) localStorage.setItem(REMEMBER, mobile); else localStorage.removeItem(REMEMBER); } catch { /* storage unavailable */ } };
+    if (apiAuth) {
+      // Login API: no stale session survives a new attempt; only a successful response creates one.
+      clearAuth();
+      try {
+        const session = await run(() => loginApi(mobile, pw));
+        setPw('');
+        keepId();
+        signIn(session);
+      } catch (e2) {
+        setErr({ f: e2 instanceof LoginError ? e2.message : 'Sign-in failed. Please try again.' });
+      }
+      return;
+    }
     try {
       await run(() => simulate(700));
     } catch {
@@ -74,7 +91,7 @@ export function Login() {
     const r = ROLES.find(x => x.mobile === mobile);
     // Generic message: never reveal whether the mobile number is registered.
     if (!r) { setErr({ f: 'The mobile number or password is incorrect. Check both and try again.' }); return; }
-    try { if (remember) localStorage.setItem(REMEMBER, mobile); else localStorage.removeItem(REMEMBER); } catch { /* storage unavailable: nothing to remember */ }
+    keepId();
     login(r.id);
   };
 
@@ -97,6 +114,7 @@ export function Login() {
         <div className="lg-mhead"><Logo /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">
           {LOGIN_NOTICE.text && <div className={`alert ${LOGIN_NOTICE.level} mb16`} role="status"><Icon name="info" /><div>{LOGIN_NOTICE.text}</div></div>}
+          {expired && !err.f && <div className="alert warn mb16" role="status"><Icon name="clock" /><div>Your session has expired. Please sign in again.</div></div>}
           <h2>Sign in</h2>
           <p className="muted" style={{ margin: '4px 0 20px' }}>Use your registered mobile number.</p>
           <form className="grid" onSubmit={submit} noValidate>
@@ -122,14 +140,14 @@ export function Login() {
             {err.f && <div className="alert err" role="alert"><Icon name="alert" /><div>{err.f}</div></div>}
             <button className={`btn pri lg-btn ${busy ? 'busy' : ''}`} type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
           </form>
-          <div className="demo" style={{ marginTop: 20 }}>
+          {!apiAuth && <div className="demo" style={{ marginTop: 20 }}>
             <div className="small muted">Prototype: choose a role to fill in its demo login.</div>
             <div className="roles">
               {ROLES.map(r => (
                 <button key={r.id} type="button" className="rolebtn" aria-pressed={picked === r.id} onClick={() => pick(r.id)}><Icon name={r.icon} /> {r.label}</button>
               ))}
             </div>
-          </div>
+          </div>}
         </div>
         <div className="lg-foot">
           <div className="row wrap" style={{ justifyContent: 'center', gap: 4 }}>

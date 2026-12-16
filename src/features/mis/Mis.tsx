@@ -60,7 +60,7 @@ function ClaimsReport() {
   const modal = useModal(), csv = useCsvExport(), toast = useToast();
   const [saved, setSaved] = usePersisted<Saved>('mis.claims', { v: DEF, rows: null });
   const [f, setF] = useState<MisV>({ ...DEF, ...saved.v });
-  const [sf, setSf] = useState<SavedFilter[]>(() => (agent ? loadSavedFilters(user.code) : []));
+  const [sf, setSf] = useState<SavedFilter[]>(() => (agent ? loadSavedFilters(user.code || user.id || '') : []));
   const [sfPick, setSfPick] = useState('');
   const [sfName, setSfName] = useState('');
   const pols = policiesFor(role);
@@ -70,7 +70,7 @@ function ClaimsReport() {
   const [busy, run] = useBusy();
   const set = (k: keyof MisV) => (e: { target: { value: string } }) => setF(x => ({ ...x, [k]: e.target.value, ...(k === 'from' || k === 'to' ? { preset: 'custom' } : {}) }));
   const pickPreset = (k: string) => setF(x => ({ ...x, preset: k, ...(presetRange(k) ?? {}) }));
-  const persistSf = (list: SavedFilter[]) => { setSf(list); storeSavedFilters(user.code, list); };
+  const persistSf = (list: SavedFilter[]) => { setSf(list); storeSavedFilters(user.code || user.id || '', list); };
   const saveSf = () => {
     const name = sfName.trim();
     if (!name) { toast('err', 'Name the filter set', 'Enter a name before saving.'); return; }
@@ -228,7 +228,7 @@ export function Mis() {
           <button role="tab" aria-selected={tab === 'claims'} onClick={() => setTab('claims')}>Claims report</button>
           <button role="tab" aria-selected={tab === 'comm'} onClick={() => setTab('comm')}>Communication log</button>
         </div>
-        <span className="chip"><Icon name="user" /> {role === 'agent' ? 'Agent code' : 'User code'}: {user.code}</span>
+        {user.code && <span className="chip"><Icon name="user" /> {role === 'agent' ? 'Agent code' : 'User code'}: {user.code}</span>}
       </div>
       {tab === 'overview' && agent ? <AgentOverview openClaims={openClaims} /> : tab === 'comm' ? <CommLog /> : <ClaimsReport />}
     </>

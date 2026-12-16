@@ -10,6 +10,7 @@ import { useBusy } from '../lib/useAsync';
 import { simulate } from '../services/http';
 import { ModalBody, ModalFoot, useModal } from '../components/ui/overlays';
 import { LOGIN_NOTICE, SUPPORT } from '../config/support';
+import { ForgotPassword } from './ForgotPassword';
 
 const VIG = [
   { c: 'v1', icon: 'check', bg: 'linear-gradient(135deg,#0F766E,#2DD4BF)', s: 'Claim approved', b: '₹68,140' },
@@ -151,7 +152,7 @@ export function Login() {
         </div>
         <div className="lg-foot">
           <div className="row wrap" style={{ justifyContent: 'center', gap: 4 }}>
-            <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Forgot password?', render: close => <SignInHelp title="reset" close={close} /> })}>Forgot password?</button>
+            <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Forgot password?', render: close => (apiAuth ? <ForgotPassword close={close} /> : <SignInHelp title="reset" close={close} />) })}>Forgot password?</button>
             <span aria-hidden="true">·</span>
             <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Help signing in', render: close => <SignInHelp title="help" close={close} /> })}>Help signing in</button>
           </div>

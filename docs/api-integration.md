@@ -564,3 +564,67 @@ Agent, API mode only. Mock mode and other roles keep the existing Network hospit
 4. May agents see bank and tax details (account number, IFSC, PAN, TAN)? Currently hidden.
 5. Meaning of `"0"` in phone and fax fields (shown as returned) and of codes such as `hospclass`, `isPpn`, `nspCategories`, `nspSpecialities`.
 6. Is there server-side pagination for large result sets? None documented; results are paged in the browser.
+
+## 10. Agent profile, profile updates and forgot password
+
+Profile: agent, API mode only (route `profile`); mock mode and other roles keep the existing My profile screen. Forgot password: the login screen's "Forgot password?" link in API mode; mock mode keeps the static support message.
+
+### Files
+- `src/services/agentProfileApi.ts`: endpoint paths (`PROFILE_PATHS`), types (`AgentProfileDetails`, `AgentUnderwriterMapping`, `AgentProfile`, `ForgotPasswordRecord`, `ApiResponse<T>`, `UpdateApiResponse`, request types), `fetchAgentProfile`, `updateAgentEmail`, `updateAgentMobile`, `updateAgentNotification`, `updateAgentIRDACode`, `editAgentTagToInsurer`, `fetchAllUnderwriters`, `forgotPassword`, `profileUpdateBody`, `profileLoader`, `clearAgentProfile`, `WISH_TO_UPDATE_EXISTING_VALUE`.
+- `src/config/agentProfileOptions.ts`: `NOTIFICATION_FLAG_OPTIONS` and `UW_STATUS_OPTIONS`, empty until the codes' meanings are confirmed.
+- `src/features/forms/AgentProfileApi.tsx`: the profile screen. `src/app/ForgotPassword.tsx`: the lookup modal.
+- Modified: `src/features/forms/Profile.tsx` (API-mode agent branch), `src/app/Login.tsx` (Forgot password link in API mode), `src/auth/session.tsx` (profile cache cleared at sign-in and sign-out).
+
+### Requests (central client; all under `{base}/agentServices`)
+| API | Method | Body / query | Token |
+|---|---|---|---|
+| fetchAgentProfile | POST | `{ userName }` on the first load; `{ userName, agentId }` once the profile has returned the agentId | yes |
+| agentEmailUpdate | POST | current details with `emailId` = new value | yes |
+| agentMobileUpdate | POST | current details with `mobileNo` = new value | yes |
+| agentNotificationUpdate | POST | current details with `notificationFlag` = new value (string) | yes |
+| agentIRDACodeUpdate | POST | current details with `irdaCode` = new value | yes |
+| editAgentTagToInsurer | POST | `{ agentId: <profile irdaCode>, uwid: "<id>", uwAgentCode, uwActiveStatus: "<code>", uwMapId: <number> }` | yes |
+| underwriters | GET | `policyStr=-1` (full master; shared cache with hospital search) | yes |
+| forgotPassword | GET | `username=<entered>` (URL-encoded) | **no** |
+
+- **Identity:** `userName` = login response `username`. The login response has **no agentId**, so the first profile request sends `userName` only; the agentId from `agentProfileDetails.agentId` is used afterwards and for every update.
+- **"Current details"** = agentId, irdaCode, mobileNo, displayName, notificationFlag, emailId, name, userName exactly as last fetched (nulls kept), plus `wishToUpdateExisitngValue: true` (as in every sample). `passWord` is never sent, stored or shown; the nested placeholder objects of the fetch sample and its `"string"` values are not sent.
+- **Success:** fetch needs `status === "SUCCESS"` and `data.agentProfile.agentProfileDetails`. Updates succeed only when `Status` is `"1"`; otherwise the backend `Message` is shown. HTTP 200 alone is not success.
+- **After an update:** the backend message is shown, the edit closes, the changed value is shown at once and the profile is fetched again. If that refresh fails, the saved value stays and a warning is shown.
+- **One detail update at a time:** every detail update carries the other fields' current values, so a second one in flight could restore an old value. While one runs, the other detail Update buttons are disabled; Edit, Cancel and mapping edits stay available.
+- **Confirmation** before email, mobile, IRDA code and mapping updates (the mobile one notes that the mobile number is used to sign in). Notification updates apply directly.
+- **Validation:** email format; mobile 10 digits starting 6 to 9 (the portal's existing rule); IRDA code not empty; notification code not empty; mapping status a whole number; an unchanged value is not sent.
+- **Codes:** notification flag and mapping status are shown as raw codes ("3", "1") with a note that their meaning is not confirmed, and edited as text, until the option lists are filled.
+- **Mappings:** each row has its own Edit (underwriter from the `policyStr=-1` master, agent code, status); `uwMapId` is kept. A mapping whose underwriter is not in the master keeps its current value. No add or delete.
+
+### Forgot password
+Asks for the username, calls `forgotPassword` **without** a token, and shows "An account was found", the email **masked** (e.g. `r•••b@isbsindia.in`) and the server message; the userId is never shown. Empty `data` → "No account was found". `FAILURE` → the API message. HTTP 401/403 → "not available online right now; contact support" (the user is never signed out or redirected). No reset, OTP or new-password step is offered; the modal says online reset is not available and gives the support contacts.
+
+### Tests run (local stub)
+| Scenario | Result |
+|---|---|
+| Forgot password, empty / double submit | field error, 0 calls / 1 call |
+| Lookup | `GET forgotPassword?username=rama.b%40isbsindia.in`, no Authorization header; masked email; no userId |
+| Empty data, `FAILURE`, HTTP 401 | "No account was found" / API message / "contact support"; stays on login |
+| Profile load | skeleton, then `POST fetchAgentProfile {"userName":"aaaa@yahoo.com"}` with Bearer; password value in the response never appears on the page |
+| Email: invalid, unchanged, `Status 0`, success | field errors; backend message with edit kept open; body with only `emailId` changed; refetch with agentId; new value shown |
+| Mobile: invalid, HTTP 500, success | field error; error toast; `mobileNo` changed only |
+| IRDA: empty, slow success | field error; while in flight the notification Update is disabled, mapping Edit is not |
+| Notification: `Status 0`, success | message shown; `notificationFlag: "1"` (string) |
+| Call count | each action called only its own API |
+| Mapping edit | master `policyStr=-1` loaded once; `Status 0` keeps the dialog open; invalid status rejected; body `{"agentId":"<irdaCode>","uwid":"14","uwAgentCode":"ISBS5352","uwActiveStatus":"0","uwMapId":5444}`; row refreshed |
+| Mapping whose underwriter is not in the master | current value kept and labelled |
+| Leave during an update, come back | update completed, new value shown |
+| Refresh fails after a successful update | warning; saved value kept |
+| Profile `FAILURE`; agentId 0; HTTP 401 | error + Retry; warning and editing disabled; signed out |
+| Mobile | no page overflow |
+
+### Not confirmed: backend team
+1. **agentId for fetchAgentProfile.** The login response has no agentId. Can the profile be fetched by `userName` alone (as now), or should the login return agentId? Is `userName` the login `username`?
+2. **Fetch body shape.** Are the nested `agentProfileDetails` and `agentUWMapping` objects required in the request? They are not sent.
+3. **Unchanged fields in updates.** Currently the current values are sent (nulls as null). Are any required, ignored or harmful? Is `userName` (null in the profile) needed?
+4. **`passWord`.** Never sent. Is it required by any update?
+5. **`wishToUpdateExisitngValue`.** Meaning? `true` is sent, as in the samples.
+6. **notificationFlag values** and their descriptions.
+7. **editAgentTagToInsurer `agentId`.** The profile IRDA code is sent (the sample value matches it). Is it the IRDA code, the agent code, or another ID? Are `uwid` and `uwActiveStatus` strings (as sent) or numbers? What do the status values mean?
+8. **forgotPassword.** Is it reachable without a token? What does it do (send an email? nothing)? Is there a reset, OTP or change-password endpoint?

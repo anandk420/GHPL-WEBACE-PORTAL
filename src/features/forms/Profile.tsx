@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { INSURERS } from '../../data/mock';
 import type { RoleId } from '../../data/types';
-import { useAuthed } from '../../auth/session';
+import { apiAuth, useAuthed } from '../../auth/session';
+import { AgentProfileApi } from './AgentProfileApi';
 import { Icon } from '../../components/ui/Icon';
 import { Badge, Field, Options, PageHead } from '../../components/ui/basics';
 import { ModalBody, ModalFoot, useModal, useToast } from '../../components/ui/overlays';
@@ -93,6 +94,8 @@ export function Profile() {
     </div>
   );
 
+  // API mode: the agent's profile uses the agentServices profile APIs (apiAuth is fixed per build).
+  if (apiAuth && role === 'agent') return <AgentProfileApi />;
   return (
     <>
       <PageHead title="My profile" sub="Each field is updated on its own. Changes apply right after you save." />

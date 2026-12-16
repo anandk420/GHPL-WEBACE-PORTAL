@@ -14,6 +14,7 @@ import { call } from '../../services/http';
 import { claimsFor, isMember, membersFor, policiesFor, polLabel } from '../../services/scope';
 import { MiniCard } from '../dashboard/parts';
 import { useRoomRent } from './RoomRent';
+import { useFocusIntent } from '../../lib/useFocusIntent';
 
 /* ---------- member: My coverage ---------- */
 function MyCoverage() {
@@ -166,5 +167,6 @@ function PolicySearch() {
 
 export function Policies() {
   const { role } = useAuthed();
+  useFocusIntent('policies', 'pq');
   return isMember(role) ? <MyCoverage /> : <PolicySearch />;
 }

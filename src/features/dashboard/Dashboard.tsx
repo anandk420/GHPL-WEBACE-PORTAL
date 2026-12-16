@@ -15,6 +15,7 @@ import { auditPush } from '../../services/admin';
 import { simulate } from '../../services/http';
 import { useData } from '../../services/store';
 import { ClaimCard, MiniCard, QaGrid, Tile, TILE_GRID } from './parts';
+import { ActionCentre } from './ActionCentre';
 
 const useGreetTitle = () => { const { user } = useAuthed(); return <>{greet()}, {firstName(user.name)} 👋</>; };
 const useProto = () => { const toast = useToast(); return (t: string) => toast('info', t, 'This is a prototype action.'); };
@@ -115,6 +116,7 @@ function AgentHome() {
             <Meter pct={70} style={{ marginTop: 12 }} />
             <div className="hstats"><div><b>6 more</b><span>to hit your target</span></div><div><b>{inr(18240000)}</b><span>Premium book</span></div><div><b>128</b><span>Policies serviced</span></div></div>
           </div>
+          <ActionCentre />
           <div className="card">
             <div className="card-h"><h2>Renewals due soon</h2><span className="badge warn">{due.length} due</span></div>
             <div className="card-b">{due.length ? due.map(r => {
@@ -138,7 +140,13 @@ function AgentHome() {
           </div>
         </div>
         <div className="stack-y">
-          <QaGrid items={[['ecards', 'E-card', 'card'], ['claims', 'Claims', 'file'], ['mis', 'Reports', 'chart'], ['hospitals', 'Hospitals', 'hospital']]} />
+          <section aria-label="Quick actions">
+            <QaGrid cols={3} items={[
+              ['policies', 'Search policy', 'search', 'focus-search'], ['ecards', 'Download e-card', 'card', 'focus-search'],
+              ['claims', 'Track claim', 'file', 'focus-search'], ['hospitals', 'Find hospital', 'hospital'],
+              ['mis', 'MIS reports', 'chart'], ['support', 'Contact support', 'help'],
+            ]} />
+          </section>
           <div className="card"><div className="card-h"><h2>Premium, last 6 months</h2></div>
             <div className="card-b"><Spark vals={[2.4, 2.9, 2.7, 3.3, 3.1, 3.8]} />
               <div className="row" style={{ justifyContent: 'space-between' }}><span className="small muted">Jul</span><b>₹38 lakh in Dec</b><span className="small muted">Dec</span></div></div></div>

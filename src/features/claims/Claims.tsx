@@ -16,6 +16,7 @@ import { claimsFor, isMember, pol, policiesFor, polLabel } from '../../services/
 import { isClosed, needsAct } from '../../services/claims';
 import { useData } from '../../services/store';
 import { ClaimCard } from '../dashboard/parts';
+import { useFocusIntent } from '../../lib/useFocusIntent';
 
 /* ---------- member: My claims ---------- */
 const FILTERS: [string, string, (x: Claim) => boolean][] = [
@@ -127,5 +128,6 @@ function ClaimSearch() {
 
 export function Claims() {
   const { role } = useAuthed();
+  useFocusIntent('claims', 'cqc');
   return isMember(role) ? <MyClaims /> : <ClaimSearch />;
 }

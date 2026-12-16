@@ -8,6 +8,7 @@ import { Stepper } from '../../components/ui/charts';
 import { useDownload } from '../../components/ui/overlays';
 import { dt, inr, titleCase } from '../../lib/format';
 import { needsAct, stText } from '../../services/claims';
+import { setIntent } from '../../lib/persist';
 
 /** dash.js `claimCard`. */
 export function ClaimCard({ x }: { x: Claim }) {
@@ -54,13 +55,14 @@ export function MiniCard({ m }: { m: Member }) {
   );
 }
 
-/** dash.js `qaGrid([[route, label, icon]])`: quick actions, only those the role can open. */
-export function QaGrid({ items }: { items: [string, string, string][] }) {
+/** dash.js `qaGrid([[route, label, icon]])`: quick actions, only those the role can open.
+ *  An optional 4th entry is a one-shot intent for the destination (e.g. 'focus-search'). */
+export function QaGrid({ items, cols }: { items: ([string, string, string] | [string, string, string, string])[]; cols?: number }) {
   const { allowed, go } = useSession();
   return (
-    <div className="qa">
+    <div className="qa" style={cols ? { gridTemplateColumns: `repeat(${cols},1fr)` } : undefined}>
       {items.filter(q => allowed(q[0])).map(q => (
-        <button key={q[0]} onClick={() => go(q[0])}><span className="qi"><Icon name={q[2]} size="l" /></span>{q[1]}</button>
+        <button key={q[0]} onClick={() => { if (q[3]) setIntent(q[0], q[3]); go(q[0]); }}><span className="qi"><Icon name={q[2]} size="l" /></span>{q[1]}</button>
       ))}
     </div>
   );

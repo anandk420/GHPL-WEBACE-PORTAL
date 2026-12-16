@@ -13,6 +13,7 @@ import { useBusy } from '../../lib/useAsync';
 import { call, simulate } from '../../services/http';
 import { isMember, membersFor, policiesFor, polLabel } from '../../services/scope';
 import { MiniCard } from '../dashboard/parts';
+import { useFocusIntent } from '../../lib/useFocusIntent';
 
 function MyEcards() {
   const { role } = useAuthed();
@@ -146,5 +147,6 @@ function EcardSearch() {
 
 export function Ecards() {
   const { role } = useAuthed();
+  useFocusIntent('ecards', 'ecn');
   return isMember(role) ? <MyEcards /> : <EcardSearch />;
 }

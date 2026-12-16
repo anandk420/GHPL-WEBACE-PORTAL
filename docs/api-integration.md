@@ -19,6 +19,7 @@ With `VITE_DATA_SOURCE=mock` (the default), the prototype demo sign-in and data 
   - A guard flag stops repeated 401s from triggering repeated logouts or redirect loops.
   - The login call itself is unauthenticated, so a failed login never triggers the expiry path.
 - Errors become an `ApiError` with a user-safe message. The token is never put in a message or logged.
+- `query` adds query parameters through `URLSearchParams`; `baseUrl` overrides the base URL for one call (used for `/MISService`).
 - `accept` overrides the Accept header per call (the Agent Policies API documents `accept: */*`).
 - A body of `{ "status": 401, ... }` on an authenticated call is treated like HTTP 401 even when the HTTP status is 200, so a token rejection reported in the body also ends the session once.
 
@@ -164,3 +165,50 @@ The stub served the supplied sample record exactly, plus variants of it.
 5. `agentCode` in the response ("AAAA123123") differs from the request ("ABC0010941"). Which is the agent's code?
 6. How many records can one agent have? If thousands, server-side paging and search would be needed.
 7. Is a record one insured member? Do several records with the same `policyId` mean members of one policy?
+
+## 3. Room rent eligibility: `GET {mis base}/MISService/policyLimits?policyId=<id>`
+Screen: the agent's Policy details (API mode). The **View Room Rent Eligibility** button is in the Policy overview header of every record shown, next to the status badge. The API is called only when the button is clicked, never on page load.
+
+### Policy ID mapping
+`policyId` is the selected record's own **`policyId`** field from the Agent Policies API (`roomRentPolicyId()` in `RoomRentEligibility.tsx`, the only place to change it). It is not `currentPolicyId`, and not the login policies' `ID` or `BASE_POLICY_ID`. This is pending backend confirmation (see the questions below). When a record's `policyId` is null, its button is disabled with "Policy ID not available for this record".
+
+### Files
+- `src/services/policyLimits.ts` (new): `PolicyLimit` and `PolicyLimitsResponse` types as supplied; `getPolicyLimits(policyId)`; per-policy state (`loadPolicyLimits`, `usePolicyLimits`, `clearPolicyLimits`).
+- `src/features/policies/agentPolicy/RoomRentEligibility.tsx` (new): `roomRentPolicyId`, `RoomRentButton`, and the modal body.
+- `src/features/policies/agentPolicy/sections.tsx`: button added to the Policy overview header.
+- `src/services/http.ts`: `query` and `baseUrl` options.
+- `src/config/env.ts` and `.env.example`: optional `VITE_MIS_API_BASE_URL` (defaults to `VITE_API_BASE_URL`).
+- `src/auth/session.tsx`: clears room rent results on sign-in and sign-out.
+
+### Response handling
+- Success needs `status === "SUCCESS"` and `data` to be an array. Any other status shows the API's `message` (or a generic one) with Retry. A `data` that is not an array is an error.
+- Every record in `data` is shown, in a table: ID, Type, SI Percentage, SI Value. Values appear as returned and nulls show "-". No meaning, unit, % sign or currency is added.
+- An empty `data` shows "No room rent eligibility records" with the API's message.
+
+### Per-policy state
+- State is keyed by policy ID. The loading state appears only on that policy's button, which is disabled while its request runs, so no duplicate requests are sent. Other records' buttons stay usable.
+- Each modal reads only its own policy ID's state. A response always lands on the ID it was requested for.
+- If the record is no longer on screen when its response arrives, the result is kept for that policy but no modal opens. The modal also closes if the record leaves the screen (sign-out, session expiry).
+- A result is reused when the same policy's button is clicked again. Refresh in the modal fetches again, and Retry follows an error.
+- HTTP 401 goes through the central sign-out. Results are cleared on sign-in and sign-out.
+
+### Tests run (local stub)
+| Scenario | Result |
+|---|---|
+| Page load | 0 requests |
+| Click | `GET /MISService/policyLimits?policyId=4321` with Bearer token; 3 records shown, null as "-" |
+| Click again / Refresh | cached / new request |
+| Slow policy (2.5 s) | only its button shows "Loading eligibility" and is disabled; another record's button works meanwhile; one request; no modal pops up after switching records; result cached for its own policy |
+| Empty `data` | empty state with the API message |
+| `status: FAILURE` | API message with Retry |
+| HTTP 500 | generic message; Retry sends one request |
+| Null `policyId` | button disabled |
+| HTTP 401 | signed out, modal closed, expired notice |
+| Sign in again | results cleared, new request |
+| Mobile 390 px | no horizontal overflow |
+
+### Open questions for the backend team
+1. Which identifier does `policyId` expect: the Agent Policies `policyId` (used now), `currentPolicyId`, or the login policies' `ID` or `BASE_POLICY_ID`? The example 531 matches none of the sample records.
+2. Is `/MISService` under the same base as `/webaceAPI` (`…:8080/webaceAPI/MISService/policyLimits`, used now), or a different root? If different, set `VITE_MIS_API_BASE_URL`.
+3. What do `type` (e.g. "PD"), `siPer` and `siValue` mean, including units? They are shown raw until confirmed.
+4. What do failures return (unknown policy, no access): which HTTP status, `status` and `message`?

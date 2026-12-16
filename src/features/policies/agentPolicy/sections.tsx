@@ -8,6 +8,7 @@ import { Icon } from '../../../components/ui/Icon';
 import { InfoRow } from '../../../components/ui/basics';
 import { apiDate, inr, v } from '../../../lib/format';
 import { policyFlagStatus, type AgentPolicyRecord } from '../../../services/agentPolicies';
+import { RoomRentButton } from './RoomRentEligibility';
 
 type R = AgentPolicyRecord;
 const NA = 'Not available';
@@ -71,7 +72,8 @@ export function PolicyHero({ r }: { r: R }) {
 
 export function PolicyOverview({ r }: { r: R }) {
   return (
-    <Section icon="shield" title="Policy overview" sub="Policy as returned for this record" aside={<StatusBadge r={r} />}>
+    <Section icon="shield" title="Policy overview" sub="Policy as returned for this record"
+      aside={<div className="row wrap gap8" style={{ alignItems: 'center' }}><StatusBadge r={r} /><RoomRentButton r={r} /></div>}>
       <Rows rows={[
         ['Policy name', r.policyNumber],
         ['Policy holder', r.policyHolderName],

@@ -45,7 +45,13 @@ const isUnauthorizedBody = (body: unknown) =>
 
 export async function apiRequest<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string,
-  opts: { body?: unknown; auth?: boolean; accept?: string } = {},
+  opts: {
+    body?: unknown; auth?: boolean; accept?: string;
+    /** Query parameters, encoded with URLSearchParams (never concatenated by hand). */
+    query?: Record<string, string | number>;
+    /** Base URL for services hosted under a different root; defaults to VITE_API_BASE_URL. */
+    baseUrl?: string;
+  } = {},
 ): Promise<T> {
   const auth = opts.auth !== false;
   const headers: Record<string, string> = { Accept: opts.accept ?? 'application/json' };
@@ -57,7 +63,8 @@ export async function apiRequest<T>(
   }
   let res: Response;
   try {
-    res = await fetch(config.apiBaseUrl + path, { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+    const qs = opts.query ? new URLSearchParams(Object.entries(opts.query).map(([k, x]) => [k, String(x)])).toString() : '';
+    res = await fetch((opts.baseUrl ?? config.apiBaseUrl) + path + (qs ? `?${qs}` : ''), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   } catch {
     throw new ApiError(0, 'We could not reach the server. Check your connection and try again.');
   }

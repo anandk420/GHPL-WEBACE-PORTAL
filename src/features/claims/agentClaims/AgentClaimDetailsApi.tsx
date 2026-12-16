@@ -13,6 +13,9 @@ import { useAsync } from '../../../lib/useAsync';
 import { ApiError } from '../../../services/http';
 import { cachedClaimDetails, claimIdFromCcn, loadClaimDetails, type ClaimDetailsResponse, type ClaimSubHeadDetail } from '../../../services/claimsApi';
 import { Section } from '../../policies/agentPolicy/sections';
+import { CommunicationSection, DocumentsSection, LettersSection } from './ClaimSections';
+
+const sectionClaimId = (x: number | null) => (typeof x === 'number' && Number.isSafeInteger(x) && x > 0 ? x : null);
 
 const money = (n: number | null | undefined) => (n === null || n === undefined ? '-' : inr(n));
 const Rows = ({ rows }: { rows: [string, string | number | null | undefined][] }) => (
@@ -111,6 +114,10 @@ function Details({ res }: { res: ClaimDetailsResponse }) {
         </div>
       </div>
       <div className="mt16"><SubHeads rows={res.claimSubHeadDetails} /></div>
+      {/* Loaded once the claim is known (data.claimId), each independently of the others. */}
+      <div className="mt16"><DocumentsSection claimId={sectionClaimId(d.claimId)} /></div>
+      <div className="mt16"><LettersSection claimId={sectionClaimId(d.claimId)} /></div>
+      <div className="mt16"><CommunicationSection claimId={sectionClaimId(d.claimId)} /></div>
     </div>
   );
 }

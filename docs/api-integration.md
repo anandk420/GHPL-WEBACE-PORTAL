@@ -371,3 +371,67 @@ The spec states that the familyEcard response structure has not been provided, a
 6. In the sample, `patientGhCardId` equals `insuredGhCardId` (GHNAHYD06676679), while the search row's `patientCardId` is GHNAHYD06676680. Which is the patient's card?
 7. What do details failures return (unknown claim, claim not in the agent's scope): which HTTP status, and what body?
 8. Are repeated sub-heads (same head and ID) separate entries by design?
+
+## 7. Claim documents, letters and communication (claim details page)
+- `POST {mis base}/MISService/claimDocslist`, `POST {mis base}/MISService/getletterlistOracle` and `POST {mis base}/MISService/getComDetailsForCCN`.
+- Screen: the agent's claim details page (`/claims/:ccn`, API mode), below the expense breakdown: **Claim documents**, **Letters**, and **Communication** with SMS and Email tabs.
+- `{mis base}` is `VITE_MIS_API_BASE_URL`, falling back to `VITE_API_BASE_URL`. The `:8080:8080` in the supplied letters and communication URLs is treated as a typo.
+
+### Files
+- `src/services/claimSectionsApi.ts` (new):
+  - Types: `ClaimDocumentsRequest/Response`, `ClaimDocument`, `ClaimLettersRequest/Response`, `ClaimLetter`, `ClaimCommunicationRequest/Response`, `ClaimCommunicationData`, `SmsLog`, `EmailLog`, `LogStatus`.
+  - Requests and calls: `documentsRequest`, `lettersRequest`, `communicationRequest`; `getClaimDocuments`, `getClaimLetters`, `getClaimCommunication`.
+  - Mappers: `toDocumentView`, `toCommunicationView`.
+  - Per-claim loaders and `clearClaimSections`.
+- `src/lib/keyedLoader.ts` (new): a per-key cached loader and the `useKeyedLoad` hook.
+- `src/features/claims/agentClaims/ClaimSections.tsx` (new): the three sections.
+- `AgentClaimDetailsApi.tsx`: renders the sections. `src/auth/session.tsx`: clears them on sign-in and sign-out. `src/styles.css`: two classes.
+
+### Requests (sent exactly as the samples, using the claim details `data.claimId`)
+| API | Body |
+|---|---|
+| claimDocslist | `{"CLAIMID":"","MODULEID":4,"SUPPCOUNTER":0,"suppcounter":0,"claimid":"<claimId>","moduleid":4}` |
+| getletterlistOracle | `{"CCNO":"<claimId>","ModuleID":1,"ModuleLetterId":0,"suppCouner":0,"ccno":"<claimId>","moduleID":1,"moduleLetterId":0}`; `types` not sent |
+| getComDetailsForCCN | `{"CLAIMID":"<claimId>","moduleId":4,"claimid":"<claimId>"}` |
+
+### Behaviour
+- **When the sections load:** they start once claim details have loaded. Each has its own skeleton, error and Retry; a failure in one does not affect the others or the overview. If claim details fail, the sections are not requested.
+- **Caching:** results are cached per claim for the session, so switching the SMS/Email tab or reopening a claim makes no new calls. A different claim loads its own data; claim pages remount per claim, so earlier data is never shown.
+- **Success check:** `status === "SUCCESS"` is required, otherwise the API message is shown with Retry.
+- **Documents:**
+  - Every record is shown.
+  - Each field is read from the uppercase key, else the lowercase one. This is display only; the record is unchanged, and one record is one row.
+  - Document type is the main label, with the file name below. Columns: Document ID, Source Document, FTP Flag.
+- **Letters:** every record is shown, repeats included, with QUERY and AUTH category badges and the full letter description.
+- **Communication:**
+  - For each channel, the uppercase list (`SMS_LOG`, `EMAIL_LOG`) is used when it has records, else the lowercase one. They are never combined, so no records are duplicated.
+  - Empty lists show `callStatusMessage` (for example "No DATA FOUND").
+  - Record fields are unknown, so table columns are the scalar fields actually present in the records.
+- **Downloads (documents and letters):** each row's Download button is **disabled**, with a note that download is not yet available. No endpoint or URL is built from DOCPATH, FILENAME or moduleLetterId.
+
+### Tests run (local stub)
+| Scenario | Result |
+|---|---|
+| Claims search page | 0 section calls |
+| Open a claim | 3 POSTs with the bodies above, `accept: */*`, Bearer; the overview stays visible while the (slow) documents load |
+| Documents | 3 shown (both casings and a lowercase-only record); Download disabled with a note |
+| Letters | 4 shown, including 3 identical AUTH types; badges QUERY/AUTH |
+| Communication sample (all empty) | SMS and Email: "No DATA FOUND" |
+| Same 2 SMS under `SMS_LOG` and `sms_LOG` | 2 rows, not 4 |
+| Email under `email_LOG` only, with a nested field | shown; nested field skipped |
+| Tab switch / reopen claim | 0 new calls |
+| Documents HTTP 500 + letters `FAILURE` | each shows its own error and Retry; communication and overview unaffected; Retry re-calls only documents |
+| Another claim | 3 requests carry that claim ID; no data from the previous claim |
+| Claim details failed | no section calls |
+| Sign out, sign in | sections fetched again |
+| Mobile | no page overflow |
+
+### Not confirmed: backend team
+1. **HTTP methods.** POST is inferred from the request bodies (a browser cannot send a body with GET) and is not yet confirmed.
+2. **Letters identifier.** The sample sends `2867436`, the claim ID (ccn), which is used now; the claim number would be `1404012867436`. Which does `CCNO`/`ccno` expect? Change only `lettersRequest()`.
+3. **Request field casing.** Are both casings required? (For example `CLAIMID: ""` and `claimid`, `CCNO` and `ccno`, `ModuleID` and `moduleID`.) And is `suppCouner` really spelled that way? All are sent as in the samples.
+4. **`types` for letters.** Its value is "string" in the sample, Swagger's placeholder. It is not sent. Is it required, and with what value?
+5. **Document download.** Endpoint, method and parameters (DOCID, DOCPATH, FILENAME, FTPFLAG?), and whether it returns a file or a URL.
+6. **Letter download or view.** Same questions, for `moduleLetterId` and any other parameters.
+7. **SMS and email logs.** A sample with records, the field names to show, and which key (`SMS_LOG` or `sms_LOG`) is authoritative.
+8. **Letters and communication URL.** Confirm `{base}/MISService/...` (the supplied URLs had `:8080:8080`).

@@ -247,7 +247,7 @@ Screen: **E-cards** in the agent's sidebar (route `/ecards`), titled "E-Card Sea
 - Results use the shared table: S.No. plus the 17 specified columns, 10 rows per page, sortable, with the total count and a summary of the search criteria.
 - Nulls show "-", dates show as 10-Nov-2026, and the GH card ID is emphasised. On phones, rows stack into cards (the shared table's convention); on wider screens the table scrolls sideways.
 - Empty `data` shows "No E-Card records found for the selected search criteria." with Modify search.
-- No View or Download action: the API contract has no e-card document endpoint. The existing prototype download is a mock, so it is not reused.
+- Each row has **View E-Card** (section 5). Download is pending the backend contract (section 5).
 - Results and the form are kept while moving between screens, and cleared on sign-in and sign-out. Retry resends the last search, not edits made since.
 - A response that arrives after leaving the screen is dropped. HTTP 401 goes through the central sign-out.
 
@@ -274,3 +274,31 @@ Screen: **E-cards** in the agent's sidebar (route `/ecards`), titled "E-Card Sea
 4. Is name search partial or exact, and is it case-sensitive?
 5. Is there an e-card view or download endpoint? If so, the request and response contract is needed.
 6. Is there a maximum length for `policyStr`, or a result limit for large agents?
+
+## 5. Family E-Card (View E-Card): `POST {base}/card/familyEcard` (partial: response contract pending)
+Screen: E-Card Search results. The **View E-Card** action on each row opens the "Family Members" drawer.
+
+### Implemented (fully specified by the supplied contract)
+- **Request:** `{ "cardId": <row cardId>, "mobileNo": "", "moduleId": 4, "searchType": 0 }`. Headers are `accept: */*`, JSON, and the Bearer token from the central client.
+  - `cardId` is exactly the search result's `cardId`, never `ipid`, `familyId` or a policy number.
+  - A row without a `cardId` has its View button disabled.
+- **When it is called:** only on click, never when results render.
+- **Drawer:** the header shows the primary member's name and GH card ID. Loading is shown inside the drawer.
+- **Errors:** an error shows the message with Retry and the drawer stays open. HTTP 401 goes through the central sign-out, and the drawer closes.
+- **Caching:** results are cached per card ID. Reopening the same record makes no new call; Refresh fetches again. The cache is cleared on sign-in and sign-out.
+- **Files:** `src/services/familyEcard.ts` (new: request type, call, per-card state); `src/features/policies/agentEcard/FamilyMembers.tsx` (new: `ViewEcardButton` and the drawer); `AgentEcardApiSearch.tsx` (actions column); `src/auth/session.tsx` (cache clear).
+
+### Not implemented: blocked on the backend contract
+The spec states that the familyEcard response structure has not been provided, and the request that returns `ecardDownloadUrl` is not documented. The backend host and any Swagger are not reachable from the build environment. So:
+- The response is kept as received and **not read**. After a successful call the drawer says member details cannot be shown yet. No member field names were assumed.
+- **No Download E-Card button**, on search rows or members. Building one would mean guessing whether `ecardDownloadUrl` comes from familyEcard or from another call (endpoint, method, payload).
+
+### Needed from the backend team to finish
+1. A real familyEcard response for a card with several family members, one with no members, and one error. That means the exact field names for member name, GH card ID, relationship, age, gender, date of birth, policy number and dates, and which field marks the primary insured.
+2. How `ecardDownloadUrl` is obtained:
+   - Is it in the familyEcard response (per member, or once at the top level)?
+   - Or from a separate request? If so, which endpoint and method, and what payload?
+3. Does the download URL require the Bearer token, or is it signed or public? If it requires the token, the portal must fetch it with the header and save the file; a plain link cannot send the header.
+4. The sample download URL uses **https**, but the API base is **http**: which is correct for the download host? Is CORS enabled on it for the portal's address?
+5. Does the URL return `application/pdf` with a `Content-Disposition` filename? (No filename will be hard-coded.)
+6. What does a failed download return? The sample shows `response.statusCode` and `response.errorMessage`.

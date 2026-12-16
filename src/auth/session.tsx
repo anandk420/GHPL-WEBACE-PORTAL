@@ -12,6 +12,7 @@ import { clearAuth, isTokenExpired, loadAuth, saveAuth, tokenExpiry, type AgentP
 import { setAuthHooks } from '../services/http';
 import { clearAgentPolicyCache } from '../services/agentPolicies';
 import { clearPolicyLimits } from '../services/policyLimits';
+import { clearFamilyEcards } from '../services/familyEcard';
 
 /** True when sign-in goes through the backend login API (VITE_DATA_SOURCE=api). Mock mode keeps the demo roles. */
 export const apiAuth = config.dataSource === 'api';
@@ -79,11 +80,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback((r: RoleId) => { clearPersisted(); sessionStorage.setItem(KEY, r); setRole(r); nav('/dashboard'); }, [nav]);
   const signIn = useCallback((s: AuthSession) => {
-    clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); saveAuth(s); expiring.current = false;
+    clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); clearFamilyEcards(); saveAuth(s); expiring.current = false;
     sessionStorage.setItem(KEY, s.role); setAuth(s); setRole(s.role); nav('/dashboard');
   }, [nav]);
   /** Clears every trace of the signed-in session: token, account, policy master data, cached API data and screen state. */
-  const endSession = useCallback(() => { clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); clearAuth(); sessionStorage.removeItem(KEY); setAuth(null); setRole(null); }, []);
+  const endSession = useCallback(() => { clearPersisted(); clearAgentPolicyCache(); clearPolicyLimits(); clearFamilyEcards(); clearAuth(); sessionStorage.removeItem(KEY); setAuth(null); setRole(null); }, []);
   const logout = useCallback(() => guard(() => { endSession(); nav('/login'); }), [guard, nav, endSession]);
 
   /** One path for an expired or rejected token: clear the session once and return to sign-in. */

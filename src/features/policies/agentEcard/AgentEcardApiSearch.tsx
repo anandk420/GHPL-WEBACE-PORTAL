@@ -1,8 +1,8 @@
 /*
  * E-Card Search for the Retail Agent in API mode, powered by the Agent E-Card Search API.
  * Policies: login response master data (value = policy ID). agentCode: login `permittedPolicy`.
- * One search criterion at a time; the other two are sent as "". No view/download action: the API
- * contract has no e-card document endpoint (column `actions` is the place to add one later).
+ * One search criterion at a time; the other two are sent as "". Each row has View E-Card (Family E-Card
+ * API). Download E-Card is pending the backend contract for obtaining `ecardDownloadUrl`.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useAuthed, usePolicyMaster } from '../../../auth/session';
@@ -12,6 +12,7 @@ import { EmptyState, Field } from '../../../components/ui/basics';
 import { monDate, v } from '../../../lib/format';
 import { usePersisted } from '../../../lib/persist';
 import { useBusy } from '../../../lib/useAsync';
+import { ViewEcardButton } from './FamilyMembers';
 import { ApiError } from '../../../services/http';
 import {
   buildEcardRequest, CRITERIA, policyOptions, policyStrFor, searchAgentCards,
@@ -172,6 +173,7 @@ export function AgentEcardApiSearch() {
             </div>
             <div className="card-b flush">
               <DataTable rows={saved.res} cols={COLS} size={10} rowKey={(r, i) => `${r.cardId ?? 'none'}#${i}`}
+                actions={r => <ViewEcardButton r={r} />}
                 empty={<EmptyState icon="search" title="No E-Card records found for the selected search criteria."
                   sub="Check the spelling, try another field, or choose All policies."
                   action={<button className="btn sec sm" onClick={modify}><Icon name="edit" /> Modify search</button>} />} />

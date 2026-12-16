@@ -153,3 +153,32 @@ The fields are grouped into five sections: Claim overview, Member details, Polic
 ### Backend dependencies (page 3)
 - Mobile number on the member record, and a search parameter for it. **Mobile number search is not built.**
 - A combined identifier-plus-filter search endpoint. Filters currently refine results on the client side.
+
+## Page 4: Network hospitals (done)
+These changes apply to the Retail Agent only. Other roles keep the required State and City search.
+
+### Smart search (5.1)
+- **Search fields:** State (City optional), a new PIN code field (6 digits, matched exactly, no city needed) or hospital name (full or partial, at least 3 letters). Any one is enough, and they can be combined. A clear message is shown when none is given.
+- **Insurer:** the insurer selector is kept. A hint explains that insurer-specific network and cashless status is not available yet, so results list every hospital in the directory.
+- **Not built (no data):**
+  - Nearby hospitals and the distance filter: the hospital records have no coordinates, so the browser location prompt is not shown either.
+  - Speciality, hospital type and cashless filters.
+
+### Hospital profile panel (5.2)
+The agent's Details drawer shows:
+- **Basic information:** name, code, full address with PIN, zone, location class and beds.
+- **Contact details:** phone numbers as `tel:` links, email as a `mailto:` link, plus website and fax.
+- **Location:** a Get directions link.
+- **Network and cashless information:** the status for the selected insurer reads "not known", which is kept distinct from "not in network". It also says that being in the directory does not guarantee cashless approval.
+
+Sections with no data are omitted. Specialities, facilities, emergency services and working hours are listed as not available.
+
+### Backend dependencies (page 4)
+- **Hospital-to-insurer network mapping:** network status per insurer, plus cashless availability per insurer.
+- **Hospital attributes:**
+  - hospital type
+  - specialities and facilities
+  - emergency availability and contact
+  - working hours
+- **Location data:** hospital latitude and longitude, plus a nearby search (lat, long, radius 5, 10, 25 or 50 km) for Nearby and Distance.
+- **Search endpoint:** PIN-code and name-only parameters on the hospital search endpoint (in mock mode, filtering happens on the client side).

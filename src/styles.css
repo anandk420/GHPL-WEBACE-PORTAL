@@ -570,3 +570,20 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
 .cap-inp{text-transform:uppercase;letter-spacing:.12em}
 .cap-inp::placeholder{text-transform:none;letter-spacing:normal}
 @media (prefers-reduced-motion:reduce){.cap-ref,.cap-ref svg{transition:none}.cap-ref:hover:not(:disabled) svg{transform:none}}
+
+/* ---------- Agent E-card results table (compact; scrolls sideways only when the screen is too narrow) ---------- */
+.ec-tbl{min-width:960px}
+.ec-tbl th,.ec-tbl td{padding-left:10px;padding-right:10px}
+.ec-tbl th{white-space:normal;line-height:16px;vertical-align:middle}
+.ec-tbl td{height:52px;padding-top:8px;padding-bottom:8px}
+.ec-tbl .ec-id{font-variant-numeric:tabular-nums}
+/* Long names: at most two lines, then an ellipsis; the full value is in the tooltip. */
+.ec-clip{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;max-width:160px;min-width:110px;overflow-wrap:anywhere}
+/* Policy number: one line with an ellipsis. */
+.ec-tbl td.ec-id .ec-clip{display:block;white-space:nowrap;text-overflow:ellipsis;max-width:120px;min-width:0}
+.ec-tbl .act{gap:6px;flex-wrap:nowrap}
+.ec-tbl th:last-child,.ec-tbl td.act-c{position:sticky;right:0;background:var(--surface);box-shadow:-1px 0 0 var(--border)}
+.ec-tbl thead th:last-child{background:var(--surface-3)}
+.ec-tbl tbody tr:hover td.act-c{background:var(--surface-2)}
+.ic-btn{width:34px;padding:0}
+.ic-btn svg{width:16px;height:16px}

@@ -23,9 +23,13 @@ interface Props<T> {
   empty?: ReactNode;
   size?: number;
   rowKey?: (row: T, i: number) => string;
+  /** false: keep the table layout on small screens and scroll sideways instead of stacking rows into cards. */
+  stack?: boolean;
+  /** Extra class on the <table>. */
+  className?: string;
 }
 
-export function DataTable<T extends object>({ rows, cols, actions, empty, size = 10, rowKey }: Props<T>) {
+export function DataTable<T extends object>({ rows, cols, actions, empty, size = 10, rowKey, stack = true, className }: Props<T>) {
   const [sort, setSort] = useState<{ k: string; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
 
@@ -55,7 +59,7 @@ export function DataTable<T extends object>({ rows, cols, actions, empty, size =
   return (
     <>
       <div className="tw">
-        <table className="tbl stack">
+        <table className={['tbl', stack && 'stack', className].filter(Boolean).join(' ')}>
           <thead>
             <tr>
               {cols.map(c => {

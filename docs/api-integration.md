@@ -275,10 +275,10 @@ Screen: **E-cards** in the agent's sidebar (route `/ecards`), titled "E-Card Sea
 
 ### Response handling
 - Success needs `status === "SUCCESS"` and `data` to be an array. Otherwise the API's `message` (or a generic one) is shown with Retry and Modify search.
-- Results use the shared table: S.No. plus the 17 specified columns, 10 rows per page, sortable, with the total count and a summary of the search criteria.
-- Nulls show "-", dates show as 10-Nov-2026, and the GH card ID is emphasised. On phones, rows stack into cards (the shared table's convention); on wider screens the table scrolls sideways.
+- Results use the shared table, 10 rows per page, sortable, with the total count and a summary of the search criteria. Columns (simplified at the project owner's request): S.No. (continues across pages), Insured Name (`insuredName`), GH Card ID (`cardId`), IPID (`ipid`), Relationship (`relationship`), Policy Holder (`policyHolderName`), Policy Number (`policyNo`), Policy Start Date (`policyFrom`), Policy End Date (`policyTo`), Actions. The other response fields are still received and kept, just not shown.
+- Nulls show "-", dates show as 10-Nov-2026, and the GH card ID is emphasised. Names and policy holders wrap to at most two lines and the policy number to one, with the full value as a tooltip. The table keeps its layout on all screens and scrolls sideways inside its card when narrower than about 1060 px; the Actions column stays pinned on the right.
 - Empty `data` shows "No E-Card records found for the selected search criteria." with Modify search.
-- Each row has **View E-Card** (section 5). Download is pending the backend contract (section 5).
+- Each row's Actions are icon buttons **Preview E-Card** and **Download E-Card** (tooltips; section 12, `card/downloadEcard`). They are disabled when the row has no GH card ID. The View E-Card (Family Members drawer) action was removed from the table at the project owner's request; its code (section 5) is kept but no longer reachable from this screen.
 - Results and the form are kept while moving between screens, and cleared on sign-in and sign-out. Retry resends the last search, not edits made since.
 - A response that arrives after leaving the screen is dropped. HTTP 401 goes through the central sign-out.
 
@@ -307,7 +307,7 @@ Screen: **E-cards** in the agent's sidebar (route `/ecards`), titled "E-Card Sea
 6. Is there a maximum length for `policyStr`, or a result limit for large agents?
 
 ## 5. Family E-Card (View E-Card): `POST {base}/card/familyEcard` (partial: response contract pending)
-Screen: E-Card Search results. The **View E-Card** action on each row opens the "Family Members" drawer.
+Screen: E-Card Search results. The **View E-Card** action on each row opened the "Family Members" drawer. *No longer shown*: the results table now offers only Preview and Download (see section 4); the code is kept.
 
 ### Implemented (fully specified by the supplied contract)
 - **Request:** `{ "cardId": <row cardId>, "mobileNo": "", "moduleId": 4, "searchType": 0 }`. Headers are `accept: */*`, JSON, and the Bearer token from the central client.

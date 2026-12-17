@@ -12,7 +12,8 @@ import { ecardErrorText, ecardFileName, ecardIdForCard, EcardFormatError, loadEc
 /** How long a preview tab keeps access to its PDF before the temporary URL is revoked. */
 const PREVIEW_URL_LIFETIME_MS = 60_000;
 
-export function EcardPdfActions({ cardId, name, compact }: { cardId: string | null | undefined; name?: string | null; compact?: boolean }) {
+/** `icon`: compact icon buttons with tooltips (results table); default: labelled buttons. */
+export function EcardPdfActions({ cardId, name, compact, icon }: { cardId: string | null | undefined; name?: string | null; compact?: boolean; icon?: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState<'preview' | 'download' | null>(null);
   const ecardId = ecardIdForCard(cardId);
@@ -52,6 +53,17 @@ export function EcardPdfActions({ cardId, name, compact }: { cardId: string | nu
     } catch (e) { fail(e); } finally { setBusy(null); }
   };
 
+  if (icon) {
+    const na = 'GH card ID not available for this record';
+    return (
+      <>
+        <button type="button" className={`btn sec sm ic-btn ${busy === 'preview' ? 'busy' : ''}`} onClick={preview} disabled={!ecardId || !!busy} aria-busy={busy === 'preview'}
+          title={ecardId ? 'Preview E-Card' : na} aria-label={`Preview E-Card of ${who}`}>{busy !== 'preview' && <Icon name="eye" />}</button>
+        <button type="button" className={`btn sec sm ic-btn ${busy === 'download' ? 'busy' : ''}`} onClick={download} disabled={!ecardId || !!busy} aria-busy={busy === 'download'}
+          title={ecardId ? 'Download E-Card' : na} aria-label={`Download E-Card of ${who}`}>{busy !== 'download' && <Icon name="download" />}</button>
+      </>
+    );
+  }
   if (!ecardId) return <button className="btn sec sm" disabled title="GH card ID not available for this record"><Icon name="download" /> Download E-card</button>;
   return (
     <>

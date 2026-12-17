@@ -1,18 +1,17 @@
 /*
  * E-Card Search for the Retail Agent in API mode, powered by the Agent E-Card Search API.
  * Policies: login response master data (value = policy ID). agentCode: login `permittedPolicy`.
- * One search criterion at a time; the other two are sent as "". Each row has View E-Card (Family E-Card
- * API). Download E-Card is pending the backend contract for obtaining `ecardDownloadUrl`.
+ * One search criterion at a time; the other two are sent as "". Each row has Preview E-Card and Download E-Card
+ * (GET card/downloadEcard, see EcardPdf.tsx). The table shows only the columns the project owner asked for.
  */
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useAuthed, usePolicyMaster } from '../../../auth/session';
 import { DataTable, type Col } from '../../../components/ui/DataTable';
 import { Icon } from '../../../components/ui/Icon';
 import { EmptyState, Field } from '../../../components/ui/basics';
-import { monDate, v } from '../../../lib/format';
+import { monDate } from '../../../lib/format';
 import { usePersisted } from '../../../lib/persist';
 import { useBusy } from '../../../lib/useAsync';
-import { ViewEcardButton } from './FamilyMembers';
 import { EcardPdfActions } from './EcardPdf';
 import { ApiError } from '../../../services/http';
 import {
@@ -30,25 +29,22 @@ const labelOf = (k: Criterion) => CRITERIA.find(c => c.k === k)!.l;
 /** Fields holding text (ignoring surrounding spaces). */
 const activeOf = (vals: Vals) => CRITERIA.map(c => c.k).filter(k => vals[k].trim() !== '');
 
+/** Text cell that stays on one line, truncated with the full value as a tooltip. */
+const clip = (x: string | null | undefined) => {
+  const t = typeof x === 'string' ? x.trim() : '';
+  return t ? <span className="ec-clip" title={t}>{t}</span> : '-';
+};
+
 const COLS: Col<EcardRecord>[] = [
-  { k: 'n', l: 'S.No.', sort: false, f: (_r, i) => i + 1 },
-  { k: 'insuredName', l: 'Insured Name', cls: 'mw' },
+  { k: 'n', l: 'S.No.', sort: false, cls: 'r', f: (_r, i) => i + 1 },
+  { k: 'insuredName', l: 'Insured Name', f: r => clip(r.insuredName) },
   { k: 'cardId', l: 'GH Card ID', cls: 'nw', f: r => (r.cardId ? <b className="ec-card">{r.cardId}</b> : '-') },
-  { k: 'ipid', l: 'IPID', cls: 'nw' },
-  { k: 'empId', l: 'Employee ID', cls: 'nw' },
-  { k: 'familyId', l: 'Family ID', cls: 'nw' },
-  { k: 'age', l: 'Age', r: true, s: r => (r.age !== null && r.age !== '' && !isNaN(Number(r.age)) ? Number(r.age) : -1) },
-  { k: 'gender', l: 'Gender' },
-  { k: 'relationship', l: 'Relationship', f: r => (r.relationship ? <span className={`badge ${r.relationship === 'SELF' ? 'info' : 'draft'} plain`}>{r.relationship}</span> : '-') },
-  { k: 'dob', l: 'Date of Birth', cls: 'nw', f: r => monDate(r.dob) },
-  { k: 'doj', l: 'Date of Joining', cls: 'nw', f: r => monDate(r.doj) },
-  { k: 'dol', l: 'Date of Leaving', cls: 'nw', f: r => monDate(r.dol) },
-  { k: 'policyHolderName', l: 'Policy Holder', cls: 'mw' },
-  { k: 'policyNo', l: 'Policy Number', cls: 'nw' },
-  { k: 'policyFrom', l: 'Policy Start Date', cls: 'nw', f: r => monDate(r.policyFrom) },
-  { k: 'policyTo', l: 'Policy End Date', cls: 'nw', f: r => monDate(r.policyTo) },
-  { k: 'grade', l: 'Grade', cls: 'mw' },
-  { k: 'plantName', l: 'Plant Name', f: r => v(r.plantName) },
+  { k: 'ipid', l: 'IPID', cls: 'nw ec-id' },
+  { k: 'relationship', l: 'Relationship', cls: 'nw', f: r => (r.relationship ? <span className={`badge ${r.relationship === 'SELF' ? 'info' : 'draft'} plain`}>{r.relationship}</span> : '-') },
+  { k: 'policyHolderName', l: 'Policy Holder', f: r => clip(r.policyHolderName) },
+  { k: 'policyNo', l: 'Policy Number', cls: 'ec-id', f: r => clip(r.policyNo) },
+  { k: 'policyFrom', l: 'Policy Start Date', cls: 'nw ec-id', f: r => monDate(r.policyFrom) },
+  { k: 'policyTo', l: 'Policy End Date', cls: 'nw ec-id', f: r => monDate(r.policyTo) },
 ];
 
 export function AgentEcardApiSearch() {
@@ -173,8 +169,8 @@ export function AgentEcardApiSearch() {
               <button className="btn sec sm" onClick={modify}><Icon name="edit" /> Modify search</button>
             </div>
             <div className="card-b flush">
-              <DataTable rows={saved.res} cols={COLS} size={10} rowKey={(r, i) => `${r.cardId ?? 'none'}#${i}`}
-                actions={r => <><ViewEcardButton r={r} /><EcardPdfActions cardId={r.cardId} name={r.insuredName} /></>}
+              <DataTable rows={saved.res} cols={COLS} size={10} rowKey={(r, i) => `${r.cardId ?? 'none'}#${i}`} stack={false} className="ec-tbl"
+                actions={r => <EcardPdfActions icon cardId={r.cardId} name={r.insuredName} />}
                 empty={<EmptyState icon="search" title="No E-Card records found for the selected search criteria."
                   sub="Check the spelling, try another field, or choose All policies."
                   action={<button className="btn sec sm" onClick={modify}><Icon name="edit" /> Modify search</button>} />} />

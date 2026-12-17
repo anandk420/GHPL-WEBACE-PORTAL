@@ -193,7 +193,7 @@ export function Login() {
           <div className="row wrap" style={{ justifyContent: 'center', gap: 4 }}>
             <button className="linkbtn" type="button" onClick={() => (apiAuth ? navigate('/forgot-password', { state: { mobile } }) : modal.open({ title: 'Forgot password?', render: close => <SignInHelp title="reset" close={close} /> }))}>Forgot password?</button>
             <span aria-hidden="true">·</span>
-            <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Help signing in', render: close => <SignInHelp title="help" close={close} /> })}>Help signing in</button>
+            {/* <button className="linkbtn" type="button" onClick={() => modal.open({ title: 'Help signing in', render: close => <SignInHelp title="help" close={close} /> })}>Help signing in</button> */}
           </div>
           <div><Copyright /></div>
         </div>

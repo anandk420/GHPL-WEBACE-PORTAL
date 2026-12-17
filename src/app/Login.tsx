@@ -1,5 +1,5 @@
 /* Sign-in screen, built on the `.lg` login styles. Demo roles fill in the registered mobile number. */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ROLES } from '../data/mock';
 import type { RoleId } from '../data/types';
 import { apiAuth, useSession } from '../auth/session';
@@ -12,6 +12,7 @@ import { BrandLogo } from '../components/BrandLogo';
 import { simulate } from '../services/http';
 import { ModalBody, ModalFoot, useModal } from '../components/ui/overlays';
 import { LOGIN_NOTICE, SIGN_IN_HELP, SUPPORT } from '../config/support';
+import { CaptchaField, useCaptcha } from '../components/Captcha';
 
 /** The "Remember my mobile number" option was removed: clear a number an earlier version may have stored. */
 const OLD_REMEMBER_KEY = 'gh-remember-id';
@@ -87,19 +88,39 @@ export function Login() {
   const [caps, setCaps] = useState(false);
   const [pw, setPw] = useState('');
   const [show, setShow] = useState(false);
-  const [err, setErr] = useState<{ m?: string; p?: string; f?: string }>({});
+  const [err, setErr] = useState<{ m?: string; p?: string; c?: string; f?: string }>({});
   const [busy, run] = useBusy();
+  // Temporary frontend-only CAPTCHA (not bot protection); checked before the login request, never sent with it.
+  const captcha = useCaptcha();
+  const [capAnswer, setCapAnswer] = useState('');
+  const capInput = useRef<HTMLInputElement>(null);
+  const inFlight = useRef(false); // blocks a second submit before the busy state re-renders
+  /** A CAPTCHA code is used for one attempt only: clear the answer and show a new image. */
+  const newCaptcha = () => { setCapAnswer(''); captcha.refresh(); };
   const picked = ROLES.find(r => r.mobile === mobile)?.id;
 
   const pick = (id: RoleId) => { setMobile(ROLES.find(r => r.id === id)!.mobile); setPw('demo1234'); setErr({}); };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (busy) return; // one request at a time
+    if (busy || inFlight.current) return; // one request at a time
+    inFlight.current = true;
+    try { await attempt(); } finally { inFlight.current = false; }
+  };
+  const attempt = async () => {
     const e2: typeof err = {};
     if (!/^[6-9]\d{9}$/.test(mobile)) e2.m = 'Enter a valid 10-digit mobile number.';
     if (!pw) e2.p = 'Enter your password.';
+    if (!capAnswer.trim()) e2.c = 'Enter the CAPTCHA code.';
     setErr(e2);
-    if (e2.m || e2.p) return;
+    if (e2.m || e2.p || e2.c) return;
+    // CAPTCHA first: a wrong code never reaches the login API.
+    if (!(await captcha.verify(capAnswer))) {
+      setErr({ c: 'Invalid CAPTCHA. Please try again.' });
+      newCaptcha();
+      capInput.current?.focus();
+      return;
+    }
+    newCaptcha(); // the code has been used; a failed sign-in below needs a new one
     if (apiAuth) {
       // Login API: no stale session survives a new attempt; only a successful response creates one.
       clearAuth();
@@ -153,6 +174,8 @@ export function Login() {
               <div id="lp-caps" role="status" aria-live="polite">{caps && <div className="small" style={{ color: 'var(--warn)', fontWeight: 600, marginTop: 6 }}><Icon name="alert" /> Caps Lock is on</div>}</div>
               <div className="ferr" id="lp-e" role="alert">{err.p}</div>
             </div>
+            <CaptchaField captcha={captcha} value={capAnswer} onChange={v => { setCapAnswer(v); if (err.c) setErr(x => ({ ...x, c: undefined })); }}
+              error={err.c} disabled={busy} inputRef={capInput} />
             {err.f && <div className="alert err" role="alert"><Icon name="alert" /><div>{err.f}</div></div>}
             <button className={`btn pri lg-btn ${busy ? 'busy' : ''}`} type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
           </form>

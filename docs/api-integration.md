@@ -101,6 +101,14 @@ The backend host could not be reached from the build environment (DNS fails and 
 - All screens other than sign-in, the agent's Policy details (sections 2 and 3), E-cards (sections 4 and 5) and Claims (section 6), including the dashboard figures.
 - The My profile details. They show the prototype agent until a profile API is provided.
 
+### Login CAPTCHA (temporary, frontend-only)
+Not an API integration and **not bot protection**: the code is generated and checked in the browser, so any script in the page can read it. It is a placeholder until the backend provides a CAPTCHA.
+- Files: `src/services/captcha.ts` (generation, case-insensitive check, `CaptchaProvider` interface), `src/lib/captchaCanvas.ts` (drawing), `src/components/Captcha.tsx` (`useCaptcha` hook and `CaptchaField`), used by `src/app/Login.tsx`.
+- Code: 5 or 6 characters from `ABCDEFGHJKLMNPQRSTUVWXYZ23456789` (no O/0, I/1), using `crypto.getRandomValues`. Kept only in React memory, never in storage or the DOM.
+- Flow: the mobile, password and CAPTCHA fields are checked first. A wrong code shows "Invalid CAPTCHA. Please try again.", clears the field and shows a new image; the login API is not called. A correct code continues with the unchanged login request (`mobileNumber`, `password` only). Each code is used for one attempt: a new one is shown after every attempt.
+- Moving it to the backend: implement `CaptchaProvider` with `create()` returning `{ id, kind: 'image', src }` from a server endpoint and `verify()` done by the server, then pass it to `useCaptcha(provider)`. The UI does not change. The login request would then need the challenge id and answer, which needs a backend contract.
+- No audio alternative is provided; users who cannot read the image can only request a new one.
+
 ## 2. Agent Policies (Policy details): `POST {base}/agentServices/agentPolicies`
 Screen: **Policy details** in the agent's sidebar (route `/policies`), when signed in through the login API. In mock mode, and for every other role, the existing Policy details screen is unchanged.
 

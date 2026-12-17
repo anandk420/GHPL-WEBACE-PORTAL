@@ -538,3 +538,18 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
 
 .pt-rr{display:grid;gap:6px;width:100%}
 .pt-rr-i{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+/* ---------- Login CAPTCHA (temporary, frontend-only) ---------- */
+.cap-row{display:flex;align-items:stretch;gap:8px}
+.cap-box{flex:0 1 auto;min-width:0;height:56px;display:flex;align-items:center;justify-content:flex-start;padding:2px;border:1px solid var(--border);border-radius:14px;background:#fff;overflow:hidden}
+.cap-img{display:block;height:50px;width:173px;max-width:100%;object-fit:contain;border-radius:11px;user-select:none;-webkit-user-select:none}
+.cap-fail{padding:0 12px}
+.cap-ref{flex:none;width:56px;height:56px;display:grid;place-items:center;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text-2);cursor:pointer;transition:background-color .15s ease,color .15s ease,border-color .15s ease}
+.cap-ref:hover:not(:disabled){background:var(--surface-2);color:var(--primary);border-color:var(--primary)}
+.cap-ref:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.cap-ref:disabled{opacity:.5;cursor:not-allowed}
+.cap-ref svg{transition:transform .3s ease}
+.cap-ref:hover:not(:disabled) svg{transform:rotate(90deg)}
+.cap-inp{text-transform:uppercase;letter-spacing:.12em}
+.cap-inp::placeholder{text-transform:none;letter-spacing:normal}
+@media (prefers-reduced-motion:reduce){.cap-ref,.cap-ref svg{transition:none}.cap-ref:hover:not(:disabled) svg{transform:none}}

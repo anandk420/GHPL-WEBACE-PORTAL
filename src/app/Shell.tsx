@@ -173,7 +173,7 @@ export function Shell({ children }: { children?: ReactNode }) {
       <Topbar />
       <main className="main">
         <div className="content" id="content">{children ?? <Outlet />}</div>
-        <footer className="ft"><span><Copyright /></span><span>Prototype. All data shown is fictional.</span></footer>
+        <footer className="ft"><span><Copyright /></span></footer>
       </main>
       {mobile && <BottomNav />}
     </>

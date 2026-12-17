@@ -180,7 +180,7 @@ export function Login() {
             <button className={`btn pri lg-btn ${busy ? 'busy' : ''}`} type="submit" disabled={busy} aria-busy={busy}>{busy ? 'Signing in' : 'Sign in'}</button>
           </form>
           {!apiAuth && <div className="demo" style={{ marginTop: 20 }}>
-            <div className="small muted">Prototype: choose a role to fill in its demo login.</div>
+            <div className="small muted">Choose a role to fill in its demo login.</div>
             <div className="roles">
               {ROLES.map(r => (
                 <button key={r.id} type="button" className="rolebtn" aria-pressed={picked === r.id} onClick={() => pick(r.id)}><Icon name={r.icon} /> {r.label}</button>

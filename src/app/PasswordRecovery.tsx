@@ -20,7 +20,7 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
       <div className="lg-form">
         <div className="lg-mhead"><BrandLogo className="lg-logo" /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">{children}</div>
-        <div className="lg-foot"><div><Copyright /> Prototype with fictional data.</div></div>
+        <div className="lg-foot"><div><Copyright /></div></div>
       </div>
     </div>
   );

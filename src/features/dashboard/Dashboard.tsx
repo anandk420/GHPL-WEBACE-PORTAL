@@ -18,7 +18,7 @@ import { ClaimCard, MiniCard, QaGrid, Tile, TILE_GRID } from './parts';
 import { ActionCentre } from './ActionCentre';
 
 const useGreetTitle = () => { const { user } = useAuthed(); return <>{greet()}, {firstName(user.name)} 👋</>; };
-const useProto = () => { const toast = useToast(); return (t: string) => toast('info', t, 'This is a prototype action.'); };
+const useProto = () => { const toast = useToast(); return (t: string) => toast('info', t); };
 
 /* ---------- member-style home (insured + employee) ---------- */
 function MemberHome() {

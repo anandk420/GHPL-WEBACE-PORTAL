@@ -56,12 +56,16 @@ export function groupText<K extends keyof R>(g: PolicyGroup, f: K, fmt: (x: R[K]
 }
 
 /** Label/value list that leaves out empty values. */
-function Facts({ rows }: { rows: [string, ReactNode][] }) {
+/** Label/value grid. Optional third item: 'key' (emphasised value) or 'wide' (spans the full row, e.g. addresses). */
+type Fact = [string, ReactNode] | [string, ReactNode, 'key' | 'wide'];
+function Facts({ rows }: { rows: Fact[] }) {
   const shown = rows.filter(([, x]) => !empty(x) && x !== '-');
   if (!shown.length) return <p className="small muted" style={{ margin: 0 }}>No details returned.</p>;
   return (
     <dl className="pt-facts">
-      {shown.map(([l, x]) => <div key={l}><dt>{l}</dt><dd className={x === VARIES ? 'muted' : undefined}>{x}</dd></div>)}
+      {shown.map(([l, x, k]) => (
+        <div key={l} className={k ? `pt-f-${k}` : undefined}><dt>{l}</dt><dd className={x === VARIES ? 'muted' : undefined}>{x}</dd></div>
+      ))}
     </dl>
   );
 }
@@ -69,7 +73,7 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 function Block({ icon, title, aside, children }: { icon: string; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section className="pt-block" aria-label={title}>
-      <div className="pt-block-h"><h3><Icon name={icon} /> {title}</h3>{aside}</div>
+      <div className="pt-block-h"><h3><span className="pt-block-i" aria-hidden="true"><Icon name={icon} /></span>{title}</h3>{aside}</div>
       {children}
     </section>
   );
@@ -131,11 +135,17 @@ export function PolicyExpanded({ g }: { g: PolicyGroup }) {
   const tpaAddress = groupText(g, 'tpaAddress1') === VARIES ? VARIES
     : [groupText(g, 'tpaAddress1'), groupText(g, 'tpaAddress2'), groupText(g, 'tpaCity'), groupText(g, 'tpaPincode')].filter(Boolean).join(', ');
   return (
-    <div className="pt-exp">
+    <div className="pt-exp" role="region" aria-label={`Details of policy ${g.policyNo ?? 'without a policy number'}`}>
+      <div className="pt-exp-h">
+        <span className="pt-exp-k">Policy details</span>
+        <span className="pt-exp-no">{g.policyNo ?? 'Policy number not available'}</span>
+        <GroupStatusBadge g={g} />
+        <span className="pt-exp-m">{g.members.length} insured {g.members.length === 1 ? 'member' : 'members'}</span>
+      </div>
       <div className="pt-grid">
         <Block icon="shield" title="Policy information">
           <Facts rows={[
-            ['Policy number', g.policyNo],
+            ['Policy number', g.policyNo, 'key'],
             ['Policy holder', groupText(g, 'policyHolderName')],
             ['Insurance company', groupText(g, 'insurerName')],
             ['Policy name', groupText(g, 'policyNumber')],
@@ -143,7 +153,7 @@ export function PolicyExpanded({ g }: { g: PolicyGroup }) {
             ['Policy start date', groupText(g, 'policyFromDate', date)],
             ['Policy end date', groupText(g, 'policyToDate', date)],
             ['Policy inception date', groupText(g, 'policyInceptionDate', date)],
-            ['Policy status', <GroupStatusBadge g={g} />],
+            ['Policy status', <GroupStatusBadge g={g} />, 'key'],
             ['Policy ID', groupText(g, 'policyId')],
             ['Group name', groupText(g, 'groupName')],
             ['UIN number', groupText(g, 'uinNumber')],
@@ -151,7 +161,7 @@ export function PolicyExpanded({ g }: { g: PolicyGroup }) {
         </Block>
         <Block icon="rupee" title="Coverage information" aside={<RoomRent g={g} />}>
           <Facts rows={[
-            ['Sum insured', groupText(g, 'sumInsured', money)],
+            ['Sum insured', groupText(g, 'sumInsured', money), 'key'],
             ['Cumulative bonus', groupText(g, 'cumulativeBonus', money)],
             ['Premium', groupText(g, 'premium', money)],
             ['Net premium with tax', groupText(g, 'netPremiumWithTax', money)],
@@ -168,7 +178,7 @@ export function PolicyExpanded({ g }: { g: PolicyGroup }) {
           ['Insurer code', groupText(g, 'insurerCode')],
           ['Underwriter code', groupText(g, 'underwriterCode')],
           ['TPA office', groupText(g, 'tpaOfficeName')],
-          ['TPA address', tpaAddress || null],
+          ['TPA address', tpaAddress || null, 'wide'],
           ['TPA phone', groupText(g, 'tpaPhoneNumber')],
           ['Branch head email', groupText(g, 'tpaBranchHeadEmail')],
           ['Operations head email', groupText(g, 'tpaOperationsHeadEmail')],

@@ -19,7 +19,7 @@ import { GroupStatusBadge, groupText, PolicyExpanded } from './sections';
 
 const PAGE = 50;
 
-function Head({ onRefresh, busy }: { onRefresh?: () => void; busy?: boolean }) {
+function Head() {
   const { go } = useAuthed();
   return (
     <>
@@ -28,11 +28,6 @@ function Head({ onRefresh, busy }: { onRefresh?: () => void; busy?: boolean }) {
       </nav>
       <div className="ph">
         <div><h1>Policy Details</h1><p>View policy, insured member, insurer and TPA information.</p></div>
-        {onRefresh && (
-          <div className="row wrap gap8">
-            <button className={`btn sec ${busy ? 'busy' : ''}`} onClick={onRefresh} disabled={busy} aria-busy={busy}><Icon name="refresh" /> Refresh</button>
-          </div>
-        )}
       </div>
     </>
   );
@@ -125,7 +120,7 @@ export function AgentPolicyDetails() {
   const agentCode = account?.permittedPolicy ?? '';
   const [force, setForce] = useState(0);
   const [err, setErr] = useState('');
-  // Refetches when the agent changes; `force` bypasses the session cache for Retry and Refresh.
+  // Refetches when the agent changes; `force` bypasses the session cache for Retry.
   const load = useAsync(() => getAgentPolicies(agentCode, { force: force > 0 }).then(
     d => { setErr(''); return d; },
     (e: unknown) => { setErr(e instanceof ApiError ? e.message : ''); throw e; },
@@ -152,14 +147,14 @@ export function AgentPolicyDetails() {
 
   const list = rows ?? [];
   if (!list.length) return (
-    <><Head onRefresh={refresh} busy={load.status === 'loading'} />
+    <><Head />
       <div className="card"><EmptyState icon="shield" title="No policy details found for this Agent."
         sub="No policy or member records were returned for your agent code." /></div></>
   );
 
   return (
     <>
-      <Head onRefresh={refresh} busy={load.status === 'loading'} />
+      <Head />
       {load.status === 'error' && (
         <div className="alert warn mb16" role="status"><Icon name="alert" /><div>Could not refresh policy details. Showing the details loaded earlier in this session.</div></div>
       )}

@@ -34,9 +34,10 @@ function usePop() {
 
 /**
  * Menus left out of a role's navigation (sidebar and the mobile "More" sheet) while the role keeps access:
- * the page stays reachable from its links, e.g. the agent dashboard's "Contact support".
+ * the page stays reachable from its links, e.g. the agent dashboard's "Contact support", and My profile from the
+ * header's profile menu.
  */
-const NAV_HIDDEN: Partial<Record<RoleId, string[]>> = { agent: ['support'] };
+const NAV_HIDDEN: Partial<Record<RoleId, string[]>> = { agent: ['support', 'profile'] };
 const inNav = (role: RoleId, menuId: string) => !NAV_HIDDEN[role]?.includes(menuId);
 
 function Sidebar() {

@@ -6,12 +6,15 @@ import { ForgotPasswordPage, ResetPasswordPage } from './PasswordRecovery';
 import { Guard } from './Guard';
 import { SCREENS } from '../features/registry';
 import { ClaimDetail } from '../features/claims/ClaimDetail';
+import { loginMockupRoutes } from '../features/loginMockups/routes';
 
 export function App() {
   const { role } = useSession();
   if (!role) return (
     <Routes>
       <Route path="/login" element={<Login />} />
+      {/* Login design mockups for client review (no sign-in); available signed in or out. */}
+      {loginMockupRoutes()}
       {apiAuth && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
       {apiAuth && <Route path="/reset-password" element={<ResetPasswordPage />} />}
       <Route path="*" element={<Navigate to="/login" replace />} />
@@ -20,6 +23,7 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+      {loginMockupRoutes()}
       {/* A reset link opened in a tab that is already signed in still works. */}
       {apiAuth && <Route path="/reset-password" element={<ResetPasswordPage />} />}
       <Route element={<Shell />}>

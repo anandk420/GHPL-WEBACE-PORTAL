@@ -1,0 +1,177 @@
+/*
+ * Login design mockups (/login1 ... /login4, /login-designs). Every rule is scoped under `.ml`, and the
+ * colour tokens are redefined on `.ml`, so the mockups look the same in light or dark theme and nothing
+ * here affects the live portal. Loaded only with the lazy mockup pages.
+ */
+
+/* ---------- Shared base ---------- */
+.ml{
+  --surface:#fff;--surface-2:#F7FAFC;--surface-3:#EEF3F8;--text:#0F2340;--text-2:#51617A;--text-3:#8492A6;
+  --border:#E3E8EF;--border-strong:#CBD5E1;--err:#C62F3A;--ring:#3B82F6;--blue:var(--ring);--primary:#1E6FD9;
+  --ml-h:48px;--ml-r:10px;--ml-btn:#1E6FD9;--ml-btn-h:#185CB8;--ml-link:#1E6FD9;
+  min-height:100vh;min-height:100dvh;font-family:var(--font);color:var(--text);color-scheme:light;background:#fff;
+}
+.ml h1,.ml h2{font-family:var(--display);letter-spacing:-.02em}
+.ml p{margin:0}
+.ml .ml-logo{display:inline-flex;align-items:center;background:#fff;border-radius:12px;padding:8px 14px;box-shadow:0 1px 3px rgba(15,35,64,.1)}
+.ml .ml-logo img{display:block;height:44px;width:112px;max-width:100%}
+/* The logo file has empty space on its right: show only the artwork (x 0-203 of 250). */
+.ml .brand-logo img{object-fit:cover;object-position:left center}
+
+/* Sign-in form */
+.ml .mlf-h{font-size:28px;line-height:36px;font-weight:800;color:inherit}
+.ml .mlf-sub{color:var(--text-2);margin:4px 0 22px;font-size:14px}
+.ml .mlf-form{display:grid;gap:14px}
+.ml .fld label{font-size:13px;font-weight:600;color:inherit}
+.ml .inp{height:var(--ml-h);border-radius:var(--ml-r);font-size:15px;border-color:var(--border-strong)}
+.ml .inp:hover{border-color:#94A3B8}
+.ml .inp:focus{border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in srgb,var(--ring) 25%,transparent)}
+.ml .inp.bad{border-color:var(--err)}
+.ml .pfx>span{height:var(--ml-h);border-radius:var(--ml-r) 0 0 var(--ml-r);font-weight:500}
+.ml .pfx .inp{border-radius:0 var(--ml-r) var(--ml-r) 0}
+.ml .mlf-eye{top:calc((var(--ml-h) - 36px) / 2);right:6px}
+.ml .mlf-eye:hover{color:var(--text);background:var(--surface-3)}
+.ml .cap-box,.ml .cap-ref{border-radius:var(--ml-r)}
+.ml .cap-ref:hover:not(:disabled){color:var(--ring);border-color:var(--ring)}
+.ml .ferr:empty{display:none}
+.ml .mlf-btn{height:var(--ml-h);width:100%;margin-top:4px;border:0;border-radius:var(--ml-r);background:var(--ml-btn);color:#fff;font-weight:600;font-size:15px;cursor:pointer;transition:background .15s,box-shadow .15s,transform .05s}
+.ml .mlf-btn:hover{background:var(--ml-btn-h)}
+.ml .mlf-btn:active{transform:translateY(1px)}
+.ml .mlf-btn:focus-visible{outline:0;box-shadow:0 0 0 3px #fff,0 0 0 5px var(--ring)}
+.ml .mlf-links{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:20px;color:var(--text-3);font-size:13px;flex-wrap:wrap}
+.ml .mlf-link{background:none;border:0;padding:2px 0;color:var(--ml-link);font-weight:600;font-size:13px;cursor:pointer;border-radius:4px}
+.ml .mlf-link:hover{text-decoration:underline}
+.ml .mlf-note{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:var(--ml-r);background:#EEF5FF;color:#1E4E8C;font-size:13px;line-height:20px}
+.ml .mlf-note svg{margin-top:2px}
+
+/* ---------- Design 1: Premium Corporate Healthcare ---------- */
+.ml1{
+  --ml-btn:#1E6FD9;--ml-btn-h:#1659B3;--ml-link:#1E6FD9;--ring:#3B82F6;
+  display:flex;flex-direction:column;color:#fff;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Cpath d='M32 26v12M26 32h12' stroke='%23fff' stroke-opacity='.05' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E"),
+    radial-gradient(1200px 600px at 85% 10%,rgba(30,111,217,.35),transparent 60%),
+    linear-gradient(160deg,#0A1A33 0%,#0D2548 55%,#0F2F5C 100%);
+}
+.ml1-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 48px;border-bottom:1px solid rgba(255,255,255,.08)}
+.ml1-help{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font-weight:600;font-size:13px;cursor:pointer;transition:background .15s}
+.ml1-help:hover{background:rgba(255,255,255,.14)}
+.ml1-main{flex:1;width:100%;max-width:1200px;margin:0 auto;padding:56px 48px;display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:80px;align-items:center}
+.ml1-rule{display:block;width:48px;height:4px;border-radius:4px;background:#3B9BFF;margin-bottom:24px}
+.ml1-intro h1{font-size:40px;line-height:50px;font-weight:800;color:#fff;max-width:560px}
+.ml1-intro p{color:#BCCDE3;font-size:16px;line-height:27px;max-width:540px;margin-top:18px}
+.ml1-intro .ml1-tag{display:inline-flex;align-items:center;gap:10px;margin-top:28px;padding:10px 16px;border-radius:10px;background:rgba(30,111,217,.22);border:1px solid rgba(96,165,250,.35);color:#fff;font-family:var(--display);font-size:18px;font-weight:700}
+.ml1-tag svg{color:#7DB8FF}
+.ml1-card{background:#fff;color:var(--text);border-radius:16px;padding:36px 36px 28px;border-top:4px solid #1E6FD9;box-shadow:0 30px 70px rgba(2,8,22,.5)}
+.ml1-foot{padding:18px 24px;text-align:center;font-size:12px;color:#8FA6C4;border-top:1px solid rgba(255,255,255,.08)}
+@media (max-width:980px){
+  .ml1-top{padding:14px 16px}
+  .ml1-main{grid-template-columns:1fr;gap:28px;padding:24px 16px 32px;max-width:520px}
+  .ml1-card{order:1;padding:28px 22px 22px}
+  .ml1-intro{order:2}
+  .ml1-intro h1{font-size:24px;line-height:32px}
+  .ml1-intro p{font-size:15px;line-height:25px}
+  .ml1-intro .ml1-tag{font-size:16px}
+}
+@media (max-width:420px){.ml1-help{width:38px;padding:0;justify-content:center;font-size:0;gap:0}.ml1-help svg{width:18px;height:18px}}
+
+/* ---------- Design 2: Modern Minimal Enterprise ---------- */
+.ml2{
+  --ml-h:46px;--ml-r:8px;--ml-btn:#0F2340;--ml-btn-h:#1D3A63;--ml-link:#0B7C72;--ring:#0E9F8E;
+  background:#F4F6F9;border-top:3px solid #0E9F8E;display:flex;justify-content:center;align-items:center;padding:48px 16px;
+}
+.ml2-col{width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;gap:28px}
+.ml2 .ml2-logo{padding:6px 10px;border-radius:10px}.ml2 .ml2-logo img{display:block;height:54px;width:137px}
+.ml2-card{width:100%;background:#fff;border:1px solid #E3E8EF;border-radius:12px;padding:36px 36px 32px;box-shadow:0 1px 2px rgba(15,35,64,.04)}
+.ml2 .mlf-h{font-size:24px;line-height:32px}
+.ml2 .fld label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#51617A}
+.ml2 .pfx>span{background:#F1F4F8}
+.ml2 .ml2-links{margin-top:-8px}
+.ml2-foot{width:max-content;max-width:calc(100vw - 32px);text-align:center;font-size:12px;color:#6B7A90;line-height:20px}
+.ml2 .ml2-tag{color:#0B7C72;font-weight:600;font-size:13px;letter-spacing:.02em;margin-bottom:6px}
+@media (max-width:480px){.ml2{padding:28px 12px;align-items:flex-start}.ml2-card{padding:26px 20px 22px}.ml2-col{gap:22px}}
+
+/* ---------- Design 3: Split-Screen Insurance Experience ---------- */
+.ml3{
+  --ml-h:48px;--ml-r:12px;--ml-btn:#0F766E;--ml-btn-h:#0B5E58;--ml-link:#0F766E;--ring:#14B8A6;
+  display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+}
+.ml3-art{background:linear-gradient(160deg,#E4F4F0 0%,#E2EDF8 100%);padding:40px 56px 48px;display:flex;flex-direction:column;gap:20px}
+.ml3-art .ml-logo{align-self:flex-start}
+.ml3-ill{display:block;width:100%;max-width:500px;height:auto;align-self:center;margin:8px 0}
+.ml3 .ml3-intro h2,.ml3 .ml3-intro-m h2{font-size:30px;line-height:38px;font-weight:800;color:#0F2340}
+.ml3-intro p,.ml3-intro-m p{color:#475A70;font-size:15px;line-height:26px;margin-top:14px;max-width:560px}
+.ml3 .ml3-tag{display:inline-block;margin-top:20px;padding:4px 0 4px 14px;border-left:4px solid #14B8A6;color:#0F766E;font-family:var(--display);font-size:18px;font-weight:800}
+.ml3-side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:48px 40px;background:#fff}
+.ml3-card{width:100%;max-width:430px;border:1px solid #E5ECF2;border-radius:18px;padding:36px;box-shadow:0 14px 40px rgba(15,35,64,.08)}
+.ml3-intro-m{display:none}
+.ml3-foot{font-size:12px;color:#7A8AA0;text-align:center}
+@media (max-width:1100px){.ml3-art{padding:32px 32px 40px}.ml3 .ml3-intro h2{font-size:26px;line-height:34px}}
+@media (max-width:900px){
+  .ml3{grid-template-columns:1fr}
+  .ml3-art{padding:20px 16px 0;gap:8px;align-items:flex-start}
+  .ml3-ill{max-width:320px;margin:0 auto -12px}
+  .ml3-intro{display:none}
+  .ml3-side{padding:0 16px 28px;background:linear-gradient(180deg,#E3F0F4 0,#fff 120px)}
+  .ml3-card{padding:26px 20px;box-shadow:0 10px 30px rgba(15,35,64,.1)}
+  .ml3-intro-m{display:block;width:100%;max-width:430px;background:#F3F8F8;border:1px solid #E1ECEB;border-radius:16px;padding:20px}
+  .ml3 .ml3-intro-m h2{font-size:21px;line-height:28px}
+  .ml3-intro-m p{font-size:14.5px;line-height:24px}
+  .ml3 .ml3-intro-m .ml3-tag{font-size:16px}
+}
+
+/* ---------- Design 4: Premium Gradient & Glassmorphism ---------- */
+.ml4{
+  --ml-h:50px;--ml-r:14px;--ml-btn:linear-gradient(135deg,#0EA5B7 0%,#0F766E 100%);--ml-btn-h:linear-gradient(135deg,#0B8FA0 0%,#0B5E58 100%);--ml-link:#fff;--ring:#7DD3FC;
+  --err:#FFD1D1;
+  position:relative;overflow:hidden;display:flex;justify-content:center;align-items:center;padding:40px 16px;
+  background:linear-gradient(135deg,#0B2545 0%,#134E6F 50%,#167A80 100%);color:#fff;
+}
+.ml4-orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:.45;pointer-events:none}
+.ml4-orb.a{width:460px;height:460px;left:-140px;top:-140px;background:#38BDF8}
+.ml4-orb.b{width:420px;height:420px;right:-120px;bottom:-140px;background:#2DD4BF}
+.ml4-wrap{position:relative;width:100%;max-width:448px;display:flex;flex-direction:column;align-items:center;gap:22px}
+.ml4-brand{text-align:center}
+.ml4 .ml4-welcome{margin-top:14px;color:#E2F1F8;font-family:var(--display);font-size:17px;line-height:24px;font-weight:700}
+.ml4-glass{width:100%;padding:32px;border-radius:24px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28);box-shadow:0 24px 60px rgba(4,20,40,.35),inset 0 1px 0 rgba(255,255,255,.25);-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.ml4-glass{background:rgba(14,52,84,.9)}}
+.ml4 .mlf-sub{color:#CFE3EE}
+.ml4 .fld label{color:#EAF4FA}
+.ml4 .inp{background:rgba(255,255,255,.94);border-color:rgba(255,255,255,.6);color:#0F2340}
+.ml4 .inp:hover{border-color:#fff}
+.ml4 .inp.bad{border-color:#FCA5A5;box-shadow:0 0 0 2px rgba(252,165,165,.35)}
+.ml4 .pfx>span{background:rgba(255,255,255,.78);border-color:rgba(255,255,255,.6);color:#31506B}
+.ml4 .mlf-eye{color:#51617A}
+.ml4 .cap-box{border-color:rgba(255,255,255,.6)}
+.ml4 .cap-ref{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.45);color:#fff}
+.ml4 .cap-ref:hover:not(:disabled){background:rgba(255,255,255,.28);color:#fff;border-color:#fff}
+.ml4 .ferr{color:var(--err);font-weight:500}
+.ml4 .mlf-btn{box-shadow:0 10px 24px rgba(8,80,90,.35)}
+.ml4 .mlf-btn:focus-visible{box-shadow:0 0 0 3px #0B2545,0 0 0 5px var(--ring)}
+.ml4 .mlf-note{background:rgba(255,255,255,.92)}
+.ml4 .mlf-links{color:rgba(255,255,255,.6)}
+.ml4-foot{width:max-content;max-width:calc(100vw - 32px);text-align:center;font-size:12px;line-height:20px;color:#CFE3EE}
+.ml4 .ml4-tag{color:#fff;font-family:var(--display);font-size:16px;font-weight:700;margin-bottom:6px}
+@media (max-width:480px){.ml4{padding:28px 12px;align-items:flex-start}.ml4-glass{padding:24px 18px;border-radius:20px}}
+
+/* ---------- Comparison page ---------- */
+.mld{background:#F4F6F9;padding:40px 48px 32px}
+.mld-head{display:flex;align-items:center;gap:24px;max-width:1240px;margin:0 auto 32px;flex-wrap:wrap}
+.mld-head h1{font-size:28px;line-height:36px;font-weight:800}
+.mld-head p{color:var(--text-2);margin-top:4px}
+.mld-grid{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+.mld-card{background:#fff;border:1px solid #E3E8EF;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .15s,transform .15s}
+.mld-card:hover{box-shadow:0 14px 34px rgba(15,35,64,.1);transform:translateY(-2px)}
+.mld-thumb{display:block;position:relative;aspect-ratio:16/10;overflow:hidden;background:#E9EEF3;border-bottom:1px solid #E3E8EF}
+.mld-thumb iframe{position:absolute;left:0;top:0;width:1440px;height:900px;border:0;transform-origin:0 0;pointer-events:none}
+.mld-body{padding:20px 22px 22px;display:flex;flex-direction:column;gap:6px;flex:1}
+.mld-n{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#0B7C72}
+.mld-body h2{font-size:19px;line-height:26px;font-weight:800}
+.mld-body p{color:var(--text-2);font-size:14px;line-height:22px}
+.mld-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:auto;padding-top:14px;flex-wrap:wrap}
+.mld-foot code{font-size:13px;color:#51617A;background:#F1F4F8;padding:3px 8px;border-radius:6px}
+.mld-btn{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 16px;border-radius:9px;background:#0F2340;color:#fff;font-weight:600;font-size:14px}
+.mld-btn:hover{background:#1D3A63;text-decoration:none}
+.mld-copy{text-align:center;font-size:12px;color:#6B7A90;margin-top:32px}
+@media (max-width:820px){.mld{padding:24px 16px}.mld-grid{grid-template-columns:1fr}.mld-head{gap:14px}}
+@media (prefers-reduced-motion:reduce){.mld-card,.mld-card:hover{transition:none;transform:none}}

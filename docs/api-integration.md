@@ -118,10 +118,14 @@ The login API no longer returns a token. Sign-in now has two steps; the session,
 
 #### Fix: "OTP session expired" while the countdown is still running
 - **Cause:** the backend links `/ghpl/verifyOtp` to the earlier `/ghpl/login` with a session cookie. Postman keeps and resends cookies, so the API works there. The browser's default `fetch` (`credentials: 'same-origin'`) neither stores nor sends a cookie for another origin, so verify arrived without the session and the backend answered "OTP session expired. Please login again." Reproduced on a local stand-in that keeps a cookie session.
-- **Change:** only these two requests use `credentials: 'include'` (`apiRequest` gained an optional `credentials`; all other calls are unchanged). The countdown, messages and session handling are unchanged.
-- **Backend requirement when the portal and API are on different origins:** the CORS response for `/ghpl/login` and `/ghpl/verifyOtp` (and their OPTIONS preflight) must send `Access-Control-Allow-Credentials: true` and the portal's exact origin in `Access-Control-Allow-Origin` (not `*`). With a bare `*`, the browser blocks the login call ("We could not reach the server"). When the sites differ (e.g. `localhost` and `ghpltpa.com`), the cookie also needs `SameSite=None; Secure`, which requires HTTPS.
-- **Same-origin alternative, no backend change:** serve the portal and API from one origin (reverse proxy). For `npm run dev`, set `VITE_DEV_PROXY_TARGET` to the backend origin and `VITE_API_BASE_URL=/webaceAPI` (see `.env.example`).
-- **Tested (local stand-in):** before the fix the error appeared at 01:5x with no cookie sent; after the fix sign-in completes with credentialed CORS and through the dev proxy; a backend without cookies is unaffected; the OTP and login regressions pass.
+- **First change (reverted as the default):** sending both requests with `credentials: 'include'` made sign-in fail with "We could not reach the server": the backend's CORS answers `Access-Control-Allow-Origin: *`, and browsers block a credentialed response with `*`.
+- **Current fix:**
+  - Requests use the browser default again (as before the first change), so `/ghpl/login` works with the current backend.
+  - `npm run dev`: an absolute `VITE_API_BASE_URL` is called through the dev server's proxy under its path (`/webaceAPI` → backend). The browser stays on one origin, so the OTP session cookie is kept and CORS does not apply. No backend change and no env change needed. `VITE_DEV_PROXY=off` restores direct calls.
+  - Production build: the URL is used exactly as configured. The OTP step needs **one** of:
+    - the portal and `/webaceAPI` served from the same origin (reverse proxy; no code or backend change), or
+    - backend CORS with `Access-Control-Allow-Credentials: true` and the portal's exact origin (and `SameSite=None; Secure` cookie across sites, HTTPS), then build with `VITE_API_WITH_CREDENTIALS=true`.
+- **Tested (stand-in with CORS `*` and a cookie session):** dev default → sign-in completes; dev with proxy off, or production build calling the API directly → login works, verify gets "OTP session expired" (needs one of the options above); credentials flag with CORS `*` → "could not reach the server" (why it is off by default); credentials flag with credentialed CORS → sign-in completes; backend without cookies → works in every mode. OTP checklist and login regression pass.
 
 ### Login CAPTCHA (temporary, frontend-only)
 Not an API integration and **not bot protection**: the code is generated and checked in the browser, so any script in the page can read it. It is a placeholder until the backend provides a CAPTCHA.

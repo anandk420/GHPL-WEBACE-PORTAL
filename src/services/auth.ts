@@ -11,11 +11,14 @@ import { apiRequest, ApiError } from './http';
 export const LOGIN_PATH = '/ghpl/login';
 export const VERIFY_OTP_PATH = '/ghpl/verifyOtp';
 /**
- * The backend links /ghpl/verifyOtp to the earlier /ghpl/login through a session cookie (it answers
- * "OTP session expired" when the cookie is missing). Browsers send cookies to another origin only with
- * credentials 'include', so both steps use it. Only these two calls carry cookies; the JWT flow is unchanged.
+ * The backend links /ghpl/verifyOtp to the earlier /ghpl/login through a session cookie. The browser keeps that
+ * cookie only when the API is on the portal's own origin (production reverse proxy, or the `npm run dev` proxy in
+ * vite.config.ts), which needs no change here. Calling the API on another origin with cookies needs backend CORS
+ * support (Allow-Credentials + exact origin): only then set VITE_API_WITH_CREDENTIALS=true. Otherwise the browser
+ * default is kept, because a credentialed request to a `*` CORS backend is blocked ("could not reach the server").
  */
-const OTP_SESSION_COOKIES: RequestCredentials = 'include';
+const OTP_SESSION_COOKIES: RequestCredentials | undefined =
+  import.meta.env.VITE_API_WITH_CREDENTIALS === 'true' ? 'include' : undefined;
 
 export interface LoginRequest { password: string; mobileNumber: string }
 /** The OTP is a string so leading zeroes are kept. */

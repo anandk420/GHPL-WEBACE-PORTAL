@@ -57,6 +57,11 @@ export async function apiRequest<T>(
      * Errors and token rejections are handled exactly as for JSON.
      */
     responseType?: 'json' | 'bytes';
+    /**
+     * Cookie handling for this request. Omitted = the browser default ('same-origin'). The two sign-in steps use
+     * 'include' because the backend keeps the OTP session in a cookie set by /ghpl/login (see services/auth.ts).
+     */
+    credentials?: RequestCredentials;
   } = {},
 ): Promise<T> {
   const auth = opts.auth !== false;
@@ -70,7 +75,7 @@ export async function apiRequest<T>(
   let res: Response;
   try {
     const qs = opts.query ? new URLSearchParams(Object.entries(opts.query).map(([k, x]) => [k, String(x)])).toString() : '';
-    res = await fetch((opts.baseUrl ?? config.apiBaseUrl) + path + (qs ? `?${qs}` : ''), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+    res = await fetch((opts.baseUrl ?? config.apiBaseUrl) + path + (qs ? `?${qs}` : ''), { method, headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body), ...(opts.credentials ? { credentials: opts.credentials } : {}) });
   } catch {
     throw new ApiError(0, 'We could not reach the server. Check your connection and try again.');
   }

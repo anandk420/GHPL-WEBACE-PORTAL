@@ -10,6 +10,12 @@ import { apiRequest, ApiError } from './http';
 
 export const LOGIN_PATH = '/ghpl/login';
 export const VERIFY_OTP_PATH = '/ghpl/verifyOtp';
+/**
+ * The backend links /ghpl/verifyOtp to the earlier /ghpl/login through a session cookie (it answers
+ * "OTP session expired" when the cookie is missing). Browsers send cookies to another origin only with
+ * credentials 'include', so both steps use it. Only these two calls carry cookies; the JWT flow is unchanged.
+ */
+const OTP_SESSION_COOKIES: RequestCredentials = 'include';
 
 export interface LoginRequest { password: string; mobileNumber: string }
 /** The OTP is a string so leading zeroes are kept. */
@@ -100,7 +106,7 @@ export async function loginApi(mobileNumber: string, password: string): Promise<
   const body: LoginRequest = { password: await prepareLoginPassword(password), mobileNumber };
   let res: LoginResponse;
   try {
-    res = await apiRequest<LoginResponse>('POST', LOGIN_PATH, { body, auth: false });
+    res = await apiRequest<LoginResponse>('POST', LOGIN_PATH, { body, auth: false, credentials: OTP_SESSION_COOKIES });
   } catch (e) {
     throw loginErrorFrom(e, 'The mobile number or password is incorrect.');
   }
@@ -118,7 +124,7 @@ export async function verifyOtpApi(mobileNumber: string, otp: string): Promise<A
   const body: VerifyOtpRequest = { mobileNumber, otp };
   let res: LoginResponse;
   try {
-    res = await apiRequest<LoginResponse>('POST', VERIFY_OTP_PATH, { body, auth: false });
+    res = await apiRequest<LoginResponse>('POST', VERIFY_OTP_PATH, { body, auth: false, credentials: OTP_SESSION_COOKIES });
   } catch (e) {
     throw loginErrorFrom(e, 'The OTP could not be verified. Please try again.');
   }

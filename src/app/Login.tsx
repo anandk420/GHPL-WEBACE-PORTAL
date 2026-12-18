@@ -13,6 +13,7 @@ import { simulate } from '../services/http';
 import { ModalBody, ModalFoot, useModal } from '../components/ui/overlays';
 import { LOGIN_NOTICE, SIGN_IN_HELP, SUPPORT } from '../config/support';
 import { CaptchaField, useCaptcha } from '../components/Captcha';
+import { OtpVerify, OTP_VALID_MS, type OtpChallengeState } from './OtpVerify';
 
 /** The "Remember my mobile number" option was removed: clear a number an earlier version may have stored. */
 const OLD_REMEMBER_KEY = 'gh-remember-id';
@@ -95,6 +96,8 @@ export function Login() {
   const [capAnswer, setCapAnswer] = useState('');
   const capInput = useRef<HTMLInputElement>(null);
   const inFlight = useRef(false); // blocks a second submit before the busy state re-renders
+  // Step 2 of the API sign-in: held in memory only (a page refresh drops it and returns to step 1).
+  const [otp, setOtp] = useState<OtpChallengeState | null>(null);
   /** A CAPTCHA code is used for one attempt only: clear the answer and show a new image. */
   const newCaptcha = () => { setCapAnswer(''); captcha.refresh(); };
   const picked = ROLES.find(r => r.mobile === mobile)?.id;
@@ -122,12 +125,15 @@ export function Login() {
     }
     newCaptcha(); // the code has been used; a failed sign-in below needs a new one
     if (apiAuth) {
-      // Login API: no stale session survives a new attempt; only a successful response creates one.
+      // Login API (step 1): no stale session survives a new attempt. This step never creates a session:
+      // it only moves to the OTP step; POST /ghpl/verifyOtp creates the session.
       clearAuth();
       try {
-        const session = await run(() => loginApi(mobile, pw));
+        const { message } = await run(() => loginApi(mobile, pw));
         setPw('');
-        signIn(session);
+        setShow(false);
+        setErr({});
+        setOtp({ mobile, message, deadline: Date.now() + OTP_VALID_MS });
       } catch (e2) {
         setErr({ f: e2 instanceof LoginError ? e2.message : 'Sign-in failed. Please try again.' });
       }
@@ -152,6 +158,9 @@ export function Login() {
         <div className="lg-mhead"><BrandLogo className="lg-logo" /><h1>Good Health TPA</h1><p>Your health cover, simply managed.</p></div>
         <div className="lg-card">
           {LOGIN_NOTICE.text && <div className={`alert ${LOGIN_NOTICE.level} mb16`} role="status"><Icon name="info" /><div>{LOGIN_NOTICE.text}</div></div>}
+          {otp ? (
+            <OtpVerify challenge={otp} onVerified={signIn} onBack={() => { setOtp(null); setPw(''); setErr({}); newCaptcha(); }} />
+          ) : <>
           {expired && !err.f && <div className="alert warn mb16" role="status"><Icon name="clock" /><div>Your session has expired. Please sign in again.</div></div>}
           <h2>Sign in</h2>
           <p className="muted" style={{ margin: '4px 0 20px' }}>Use your registered mobile number.</p>
@@ -187,6 +196,7 @@ export function Login() {
               ))}
             </div>
           </div>}
+          </>}
         </div>
         <LoginIntro className="lg-intro-m" heading="h2" />
         <div className="lg-foot">

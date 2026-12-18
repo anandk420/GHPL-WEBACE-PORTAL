@@ -1,14 +1,19 @@
 /*
- * Login API (Agent login): POST {VITE_API_BASE_URL}/ghpl/login, JSON body { mobileNumber, password }.
- * Request and response types follow the supplied contract. Policy objects are kept exactly as returned.
+ * Two-step Agent sign-in. Request and response property names follow the supplied contracts.
+ *   1. POST {VITE_API_BASE_URL}/ghpl/login     { password, mobileNumber } -> status "OTP_REQUIRED" | "FAILURE" (never a token)
+ *   2. POST {VITE_API_BASE_URL}/ghpl/verifyOtp { mobileNumber, otp }      -> status "SUCCESS" (token, profile, policies) | "FAILURE"
+ * Only step 2 creates a session. Policy objects are kept exactly as returned.
  */
 import type { RoleId } from '../data/types';
 import { apiRequest, ApiError } from './http';
 // import { sha1Hash } from '../lib/sha1'; // TODO: enable with SHA-1 below once the backend confirms it.
 
 export const LOGIN_PATH = '/ghpl/login';
+export const VERIFY_OTP_PATH = '/ghpl/verifyOtp';
 
-export interface LoginRequest { mobileNumber: string; password: string }
+export interface LoginRequest { password: string; mobileNumber: string }
+/** The OTP is a string so leading zeroes are kept. */
+export interface VerifyOtpRequest { mobileNumber: string; otp: string }
 
 /**
  * One entry of `policies`. Documented fields are typed; the index signature keeps any other field the
@@ -65,25 +70,64 @@ export function resolveLoginRole(_res: LoginResponse): RoleId {
   return 'agent';
 }
 
-export class LoginError extends Error {}
+export class LoginError extends Error {
+  /** True when the backend says the OTP has expired: the user must start the sign-in again. */
+  constructor(message: string, readonly otpExpired = false) { super(message); }
+}
 
-export async function loginApi(mobileNumber: string, password: string): Promise<AuthSession> {
-  const body: LoginRequest = { mobileNumber, password: await prepareLoginPassword(password) };
+/** Result of step 1: an OTP was sent. No token and no profile; never treated as signed in. */
+export interface OtpChallenge { message: string }
+
+/** Backend message from an error response, else a safe generic one (never technical details). */
+function loginErrorFrom(e: unknown, clientError: string): LoginError {
+  if (e instanceof ApiError) {
+    const backend = (e.body as { message?: unknown } | null)?.message;
+    if (typeof backend === 'string' && backend.trim()) return new LoginError(backend, isOtpExpiredMessage(backend));
+    if (e.status >= 400 && e.status < 500) return new LoginError(clientError);
+    return new LoginError(e.message); // network or server error, already user-safe
+  }
+  return new LoginError('Sign-in failed. Please try again.');
+}
+
+/** The verify API reports expiry only in its message ("OTP expired. Please login again."). */
+export const isOtpExpiredMessage = (m: string | null | undefined) => !!m && /expired/i.test(m);
+
+/**
+ * Step 1: checks the mobile number and password; on success the backend sends an OTP.
+ * Resolves only for status "OTP_REQUIRED". "FAILURE" (and anything else) throws LoginError with the backend message.
+ */
+export async function loginApi(mobileNumber: string, password: string): Promise<OtpChallenge> {
+  const body: LoginRequest = { password: await prepareLoginPassword(password), mobileNumber };
   let res: LoginResponse;
   try {
     res = await apiRequest<LoginResponse>('POST', LOGIN_PATH, { body, auth: false });
   } catch (e) {
-    // Show the backend's message when it sends one (e.g. invalid credentials); never technical details.
-    if (e instanceof ApiError) {
-      const backend = (e.body as { message?: unknown } | null)?.message;
-      if (typeof backend === 'string' && backend.trim()) throw new LoginError(backend);
-      if (e.status >= 400 && e.status < 500) throw new LoginError('The mobile number or password is incorrect.');
-      throw new LoginError(e.message); // network or server error, already user-safe
-    }
-    throw new LoginError('Sign-in failed. Please try again.');
+    throw loginErrorFrom(e, 'The mobile number or password is incorrect.');
   }
-  if (!res || res.status !== 'SUCCESS' || !res.accessToken) {
-    throw new LoginError(res?.message?.trim() || 'Sign-in failed. Check your mobile number and password.');
+  if (res?.status === 'OTP_REQUIRED') return { message: res.message?.trim() || 'OTP sent successfully to registered mobile number' };
+  if (res?.status === 'FAILURE') throw new LoginError(res.message?.trim() || 'Invalid mobile number or password');
+  // Any other shape (including a token in this response) is unexpected: no session is created from it.
+  throw new LoginError('Sign-in could not be completed: unexpected response from the server. Please try again.');
+}
+
+/**
+ * Step 2: verifies the OTP for the mobile number entered in step 1. Resolves with the session only for
+ * status "SUCCESS" with an access token; "FAILURE" throws LoginError (otpExpired set for an expired OTP).
+ */
+export async function verifyOtpApi(mobileNumber: string, otp: string): Promise<AuthSession> {
+  const body: VerifyOtpRequest = { mobileNumber, otp };
+  let res: LoginResponse;
+  try {
+    res = await apiRequest<LoginResponse>('POST', VERIFY_OTP_PATH, { body, auth: false });
+  } catch (e) {
+    throw loginErrorFrom(e, 'The OTP could not be verified. Please try again.');
+  }
+  if (res?.status === 'FAILURE') {
+    const m = res.message?.trim() || 'Invalid OTP. Please try again.';
+    throw new LoginError(m, isOtpExpiredMessage(m));
+  }
+  if (res?.status !== 'SUCCESS' || !res.accessToken) {
+    throw new LoginError('Verification could not be completed: unexpected response from the server. Please try again.');
   }
   return {
     role: resolveLoginRole(res),

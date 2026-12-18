@@ -101,6 +101,21 @@ The backend host could not be reached from the build environment (DNS fails and 
 - All screens other than sign-in, the agent's Policy details (sections 2 and 3), E-cards (sections 4 and 5) and Claims (section 6), including the dashboard figures.
 - The My profile details. They show the prototype agent until a profile API is provided.
 
+### Two-step login with OTP (supersedes the single-step flow above)
+The login API no longer returns a token. Sign-in now has two steps; the session, user, token and policy storage described above are unchanged, and they now come from the **verify OTP** response.
+
+| Step | Request | Responses handled |
+|---|---|---|
+| 1 | `POST {base}/ghpl/login`, body `{ "password", "mobileNumber" }`, no Authorization header | `OTP_REQUIRED` → OTP step (no session). `FAILURE` → backend message on the login form. Anything else (including a token in this response) → "unexpected response", no session. HTTP/network errors as before. |
+| 2 | `POST {base}/ghpl/verifyOtp`, body `{ "mobileNumber", "otp" }` (OTP is a 6-character string, leading zeros kept), no Authorization header | `SUCCESS` with `accessToken` → session created exactly as before (`signIn`) and the dashboard opens. `FAILURE` → backend message; a message containing "expired" disables the OTP step and asks the user to sign in again. `SUCCESS` without a token or any other shape → "unexpected response", no session. HTTP/network errors → safe messages. |
+
+- **Files:** `src/services/auth.ts` (`loginApi` now resolves only for `OTP_REQUIRED`; new `verifyOtpApi`, `VERIFY_OTP_PATH`, `LoginError.otpExpired`), `src/app/OtpVerify.tsx` (new OTP step), `src/app/Login.tsx` (shows the OTP step in the sign-in card), `src/styles.css` (`.otp-*`).
+- **Temporary state:** the mobile number, the API message and the countdown deadline live in `Login` component state; the OTP lives in `OtpVerify` state. Nothing is written to browser storage before verification succeeds; a refresh during the OTP step returns to the login form. The password is cleared from state once the OTP is sent. "Back to Login" and logout drop the OTP state; a verify reply that arrives after "Back to Login" is ignored.
+- **Countdown:** 120 s from receipt of `OTP_REQUIRED`, shown as MM:SS and recomputed from a fixed deadline each second (no drift). At 00:00 the inputs and Verify are disabled and the user is asked to sign in again. This is a UI indicator only; the backend decides expiry. No resend button (no endpoint supplied).
+- **Inputs:** six numeric boxes (`inputmode=numeric`, `autocomplete=one-time-code` on the first), auto-advance, Backspace to the previous box, arrow/Home/End keys, paste or SMS autofill of the whole code, non-digits ignored. Verify is enabled only with all six digits; a second submit is blocked while a request runs.
+- **Assumptions (to confirm with the backend):** expiry is detected only from the message text ("OTP expired. Please login again."), because no separate status/code was supplied. The masked number shows the last 4 digits of the number entered on the form. The backend must enforce OTP verification before issuing a token; the frontend check is not a security control.
+- **Tests (local stub only; the real endpoints have not been called):** invalid credentials, 500, token-in-login-response, malformed body, dropped connection; OTP screen, mask and message; countdown and UI expiry (fake clock); 5-digit/letters/paste/backspace/arrow handling; invalid OTP, backend-expired OTP, 500, 401, SUCCESS without token, network error; refresh during OTP (no session, `/dashboard` → `/login`); success with leading-zero OTP (session, profile, all policy fields, `Bearer` header on the next API call); Back during a slow verify; double verify submit (1 request); logout; no password/OTP/token in storage or console.
+
 ### Login CAPTCHA (temporary, frontend-only)
 Not an API integration and **not bot protection**: the code is generated and checked in the browser, so any script in the page can read it. It is a placeholder until the backend provides a CAPTCHA.
 - Files: `src/services/captcha.ts` (generation, case-insensitive check, `CaptchaProvider` interface), `src/lib/captchaCanvas.ts` (drawing), `src/components/Captcha.tsx` (`useCaptcha` hook and `CaptchaField`), used by `src/app/Login.tsx`.

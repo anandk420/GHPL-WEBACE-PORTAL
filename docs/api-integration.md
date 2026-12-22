@@ -460,7 +460,7 @@ The spec states that the familyEcard response structure has not been provided, a
 ### Requests (sent exactly as the samples, using the claim details `data.claimId`)
 | API | Body |
 |---|---|
-| claimDocslist | `{"CLAIMID":"","MODULEID":4,"SUPPCOUNTER":0,"suppcounter":0,"claimid":"<claimId>","moduleid":4}` |
+| claimDocslist | `{"claimId":"<claimId>","moduleId":4,"suppCounter":0}` (corrected by the project owner; earlier `{"CLAIMID":"","MODULEID":4,"SUPPCOUNTER":0,"suppcounter":0,"claimid":"<claimId>","moduleid":4}`) |
 | getletterlistOracle | `{"CCNO":"<claimId>","ModuleID":1,"ModuleLetterId":0,"suppCouner":0,"ccno":"<claimId>","moduleID":1,"moduleLetterId":0}`; `types` not sent |
 | getComDetailsForCCN | `{"CLAIMID":"<claimId>","moduleId":4,"claimid":"<claimId>"}` |
 

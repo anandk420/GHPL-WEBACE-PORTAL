@@ -7,7 +7,8 @@
  *
  * Unconfirmed contract points (no Swagger/backend access; see docs/api-integration.md section 7):
  * - Methods: POST is inferred from the JSON request bodies (browsers cannot send a body with GET).
- * - Request bodies are sent exactly as the samples, including both casings of repeated fields.
+ * - Request bodies are sent exactly as the samples, including both casings of repeated fields, except claimDocslist,
+ *   which sends exactly { claimId, moduleId, suppCounter } (project owner's correction).
  * - No download endpoint exists for documents or letters, so none is called or constructed.
  * - SMS/email log record fields are unknown; records are kept as returned.
  * The base is VITE_MIS_API_BASE_URL (defaults to VITE_API_BASE_URL), as for /MISService/policyLimits.
@@ -31,12 +32,17 @@ const records = <T,>(x: unknown): T[] => (Array.isArray(x) ? x.filter((r): r is 
 
 /* ---------------------------------------------------------------- documents */
 
+/** Request body, exactly these three fields (project owner's correction). */
 export interface ClaimDocumentsRequest {
-  CLAIMID: ''; MODULEID: 4; SUPPCOUNTER: 0; suppcounter: 0;
-  /** Claim ID as a string. */
-  claimid: string;
-  moduleid: 4;
+  /** Claim ID of the selected claim, as a string (e.g. "2867436"). */
+  claimId: string;
+  moduleId: number;
+  suppCounter: number;
 }
+/** Agent module, the same value the other agent APIs send. */
+export const CLAIM_DOCS_MODULE_ID = 4;
+/** Main claim. The claim details data has no supplementary counter, so the main claim's documents are requested. */
+export const MAIN_CLAIM_SUPP_COUNTER = 0;
 
 /** One document; the API returns each field in two casings. */
 export interface ClaimDocument {
@@ -49,8 +55,8 @@ export interface ClaimDocument {
 
 export interface ClaimDocumentsResponse { status: string; message: string; data: ClaimDocument[] }
 
-export const documentsRequest = (claimId: number): ClaimDocumentsRequest =>
-  ({ CLAIMID: '', MODULEID: 4, SUPPCOUNTER: 0, suppcounter: 0, claimid: String(claimId), moduleid: 4 });
+export const documentsRequest = (claimId: number, suppCounter: number = MAIN_CLAIM_SUPP_COUNTER): ClaimDocumentsRequest =>
+  ({ claimId: String(claimId), moduleId: CLAIM_DOCS_MODULE_ID, suppCounter });
 
 /** Display view of one document (uppercase field, else lowercase). The API record itself is unchanged. */
 export interface DocumentView { docId: string | null; docType: string | null; fileName: string | null; srcDoc: string | null; ftpFlag: string | null }

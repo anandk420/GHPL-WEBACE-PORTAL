@@ -13,9 +13,9 @@ import { useAsync } from '../../../lib/useAsync';
 import { ApiError } from '../../../services/http';
 import { apiDate } from '../../../lib/format';
 import {
-  cachedAgentPolicies, getAgentPolicies, groupByPolicyNo, groupMatchesSearch, type PolicyGroup,
+  cachedAgentPolicies, getAgentPolicies, groupByPolicyNo, groupMatchesSearch, matchesSearch, type AgentPolicyRecord, type PolicyGroup,
 } from '../../../services/agentPolicies';
-import { GroupStatusBadge, groupText, PolicyExpanded } from './sections';
+import { GroupStatusBadge, groupText, PolicyExpanded, StatusBadge } from './sections';
 
 const PAGE = 50;
 
@@ -76,14 +76,66 @@ function PolicyRow({ g, open, onToggle }: { g: PolicyGroup; open: boolean; onTog
   );
 }
 
-/** Compact policy table with local search (no API call) and incremental "Show more". */
+const dash = <span className="muted">-</span>;
+const txt = (x: unknown) => (x === null || x === undefined || x === '' ? dash : String(x));
+/** Long text clamped to two lines; the full value is in the tooltip. */
+const clip = (x: unknown) => (x === null || x === undefined || x === '' ? dash : <span className="ec-clip" title={String(x)}>{String(x)}</span>);
+
+/** Every fetched record, one row each (members of a policy together, policies in API order). "View policy" opens the record's policy row in the Policies view. */
+function RecordTable({ rows, onViewPolicy }: { rows: { r: AgentPolicyRecord; k: string; n: number; group: string }[]; onViewPolicy: (group: string) => void }) {
+  return (
+    <div className="tw">
+      <table className="tbl stack pt-tbl pt-rec">
+        <thead><tr>{RECORD_COLS.map(c => <th key={c}>{c}</th>)}<th className="r"><span className="sr">Actions</span></th></tr></thead>
+        <tbody>
+          {rows.map(({ r, k, n, group }) => (
+            <tr key={k}>
+              <td data-l="S.No." className="nw">{n}</td>
+              <td data-l="Member name"><b>{r.insuredName ? clip(r.insuredName) : <span className="muted">Name not available</span>}</b></td>
+              <td data-l="Policy number" className="pt-rec-no">{clip(r.insuredPolicyNo)}</td>
+              <td data-l="Policy holder">{clip(r.policyHolderName)}</td>
+              <td data-l="GH card ID" className="nw">{txt(r.ghplCardId)}</td>
+              <td data-l="Customer ID" className="nw">{txt(r.customerId)}</td>
+              <td data-l="Start date" className="nw">{r.policyFromDate ? apiDate(r.policyFromDate) : dash}</td>
+              <td data-l="End date" className="nw">{r.policyToDate ? apiDate(r.policyToDate) : dash}</td>
+              <td data-l="Status"><StatusBadge r={r} /></td>
+              <td className="act-c"><div className="act">
+                <button className="btn ghost sm" onClick={() => onViewPolicy(group)}
+                  aria-label={`View policy details for ${r.insuredName ?? 'this member'}`}>View policy</button>
+              </div></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+const RECORD_COLS = ['S.No.', 'Member name', 'Policy number', 'Policy holder', 'GH card ID', 'Customer ID', 'Start date', 'End date', 'Status'];
+
+/**
+ * Compact policy table with local search (no API call) and incremental "Show more".
+ * "All records" lists every fetched record individually; the Policies view (default) is unchanged.
+ */
 function PolicyTable({ groups, records }: { groups: PolicyGroup[]; records: number }) {
   const [q, setQ] = usePersisted('pd.q', '');
   const dq = useDeferredValue(q);
   const [limit, setLimit] = useState(PAGE);
   const [openKey, setOpenKey] = usePersisted('pd.open', '');
+  const [view, setView] = usePersisted<'policies' | 'records'>('pd.view', 'policies');
   const hits = useMemo(() => groups.filter(g => groupMatchesSearch(g, dq)), [groups, dq]);
+  // Every record exactly once: members of the same policy stay together, policies in the API's order.
+  const allRecords = useMemo(() => groups.flatMap(g => g.members.map(m => ({ ...m, group: g.key }))), [groups]);
+  const recHits = useMemo(() => allRecords.map((x, i) => ({ ...x, n: i + 1 })).filter(x => matchesSearch(x.r, dq)), [allRecords, dq]);
+  const byRecords = view === 'records';
+  const total = byRecords ? recHits.length : hits.length;
   const shown = hits.slice(0, limit);
+  const switchView = (v: 'policies' | 'records') => { setView(v); setLimit(PAGE); };
+  const viewPolicy = (group: string) => {
+    const idx = hits.findIndex(g => g.key === group); // the record matched the search, so its policy does too
+    setView('policies'); setOpenKey(group);
+    setLimit(Math.max(PAGE, Math.ceil((idx + 1) / PAGE) * PAGE)); // make sure the policy row is on screen
+    requestAnimationFrame(() => document.getElementById(`pt-d-${group.replace(/[^A-Za-z0-9_-]/g, '_')}`)?.previousElementSibling?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  };
   return (
     <section className="card pt" aria-label="Policies">
       <div className="pt-bar">
@@ -93,11 +145,20 @@ function PolicyTable({ groups, records }: { groups: PolicyGroup[]; records: numb
             placeholder="Policy number, member name, card ID, customer ID" autoComplete="off" />
           <span className="pd-q-i" aria-hidden="true"><Icon name="search" /></span>
         </div>
+        <div className="seg" role="group" aria-label="Show">
+          <button type="button" aria-pressed={!byRecords} aria-selected={!byRecords} onClick={() => switchView('policies')}>Policies ({groups.length})</button>
+          <button type="button" aria-pressed={byRecords} aria-selected={byRecords} onClick={() => switchView('records')}>All records ({records})</button>
+        </div>
         <div className="small muted" aria-live="polite">
-          {dq.trim() ? `${hits.length} of ${groups.length} policies match` : `${groups.length} ${groups.length === 1 ? 'policy' : 'policies'} · ${records} member ${records === 1 ? 'record' : 'records'}`}
+          {byRecords
+            ? (dq.trim() ? `${recHits.length} of ${records} records match` : `${records} member ${records === 1 ? 'record' : 'records'} · ${groups.length} ${groups.length === 1 ? 'policy' : 'policies'}`)
+            : dq.trim() ? `${hits.length} of ${groups.length} policies match` : `${groups.length} ${groups.length === 1 ? 'policy' : 'policies'} · ${records} member ${records === 1 ? 'record' : 'records'}`}
         </div>
       </div>
-      {hits.length ? (
+      {byRecords ? (recHits.length
+        ? <RecordTable rows={recHits.slice(0, limit)} onViewPolicy={viewPolicy} />
+        : <div className="card-b"><EmptyState icon="search" title="No matching records" sub="Try another policy number, member name, card ID or customer ID." /></div>
+      ) : hits.length ? (
         <div className="tw">
           <table className="tbl stack pt-tbl">
             <thead><tr>{COLS.map(c => <th key={c}>{c}</th>)}<th className="r"><span className="sr">Actions</span></th></tr></thead>
@@ -107,8 +168,8 @@ function PolicyTable({ groups, records }: { groups: PolicyGroup[]; records: numb
           </table>
         </div>
       ) : <div className="card-b"><EmptyState icon="search" title="No matching policies" sub="Try another policy number, member name, card ID or customer ID." /></div>}
-      {hits.length > limit && (
-        <div className="pt-more"><span className="small muted">Showing {shown.length} of {hits.length}</span>
+      {total > limit && (
+        <div className="pt-more"><span className="small muted">Showing {limit} of {total}</span>
           <button className="btn sec sm" onClick={() => setLimit(l => l + PAGE)}>Show more</button></div>
       )}
     </section>

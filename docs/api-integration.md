@@ -223,6 +223,9 @@ Compact table (re-tested after the redesign, local stub, 71 records under 65 pol
 | Loading, empty, HTTP 500 + Retry, 401 on Refresh | skeleton; empty message; error with Retry; signed out to sign-in |
 | Desktop 1366 px, mobile 390 px | no horizontal overflow of the page; members table scrolls inside its panel |
 
+### "All records" view
+The Policies view shows one row per policy number, so 50 member records can appear as 10 rows (members are listed inside "View details"). A switch next to the search, **Policies (n) | All records (n)**, lists every fetched record individually (S.No., member name, policy number, policy holder, GH card ID, customer ID, start and end dates, status, and "View policy", which opens that record's policy in the Policies view). Same local search and "Show more" (50 at a time); no extra API call. The Policies view is unchanged and remains the default.
+
 ### Open questions for the backend team
 1. Is the response always an array, also for errors? What does an invalid agent code return?
 2. What do the `policyActiveFlag` and `policyExpiredFlag` combinations mean, other than 1/0 and 0/1?

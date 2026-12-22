@@ -590,5 +590,11 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
 .ec-tbl th:last-child,.ec-tbl td.act-c{position:sticky;right:0;background:var(--surface);box-shadow:-1px 0 0 var(--border)}
 .ec-tbl thead th:last-child{background:var(--surface-3)}
 .ec-tbl tbody tr:hover td.act-c{background:var(--surface-2)}
+/* Policy details, "All records" view: fits 1366 px; long values clamp to two lines with a tooltip */
+.pt-rec>tbody>tr>td,.pt-rec>thead th{padding-left:8px;padding-right:8px}
+.pt-rec th{white-space:normal;line-height:16px}
+.pt-rec td.pt-rec-no .ec-clip{max-width:150px;font-variant-numeric:tabular-nums}
+.pt-rec td[data-l="Status"]{min-width:90px;max-width:120px}.pt-rec td[data-l="Status"] .badge{white-space:normal;line-height:16px}
+@media (max-width:760px){.pt-rec .ec-clip{max-width:none}}
 .ic-btn{width:34px;padding:0}
 .ic-btn svg{width:16px;height:16px}

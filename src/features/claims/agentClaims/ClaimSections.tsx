@@ -89,8 +89,6 @@ export function DocumentsSection({ claimId }: { claimId: number | null }) {
   );
 }
 
-const CAT_TONE: Record<string, string> = { QUERY: 'warn', AUTH: 'info' };
-
 export function LettersSection({ claimId }: { claimId: number | null }) {
   const st = useKeyedLoad(lettersLoader, claimId, errText('Letters'));
   return (
@@ -99,14 +97,14 @@ export function LettersSection({ claimId }: { claimId: number | null }) {
         <SectionBody st={st} label="Letters">{res => res.data.length ? (
           <>
             <PendingNote what="Letter" />
-            <div className="tw cl-sub"><table className="tbl">
+            <div className="tw cl-sub"><table className="tbl let-tbl">
               <caption className="sr">Letters</caption>
-              <thead><tr><th>Category</th><th>Letter Type</th><th>Letter Type ID</th><th>Claim Number</th><th>GH Card ID</th><th>Policy Number</th><th>Module Letter ID</th><th className="r">Action</th></tr></thead>
+              {/* Category, Letter Type ID, Claim Number, GH Card ID, Policy Number and Module Letter ID are not shown; each record still holds them. */}
+              <thead><tr><th>Letter Type</th><th className="r let-act">Action</th></tr></thead>
               <tbody>{res.data.map((r, i) => (
                 <tr key={i}>
-                  <td>{r.category ? <span className={`badge ${CAT_TONE[r.category] ?? 'draft'} plain`}>{r.category}</span> : '-'}</td>
-                  <td className="cl-wrap">{v(r.type)}</td><td>{v(r.letterType)}</td><td>{v(r.ccno)}</td><td>{v(r.ghplID)}</td><td>{v(r.policyNO)}</td><td>{v(r.moduleLetterId)}</td>
-                  <td className="r"><PendingBtn label={r.type ?? 'Letter'} /></td>
+                  <td className="let-type">{v(r.type)}</td>
+                  <td className="r let-act"><PendingBtn label={r.type ?? 'Letter'} /></td>
                 </tr>
               ))}</tbody>
             </table></div>

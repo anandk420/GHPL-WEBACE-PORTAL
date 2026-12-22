@@ -646,3 +646,12 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
   .exp-tbl td.r{display:flex;justify-content:space-between;gap:12px}
   .exp-tbl td.r::before{content:attr(data-l);color:var(--text-2);font-size:12px;font-variant-numeric:normal}
 }
+
+/* Claim details, Letters: Letter Type takes the width, Action keeps just what its button needs */
+.let-tbl{width:100%}
+.let-tbl th,.let-tbl td{padding-top:8px;padding-bottom:8px}
+.let-tbl th:first-child,.let-tbl td:first-child{padding-left:16px}
+.let-tbl th:last-child,.let-tbl td:last-child{padding-right:16px}
+.cl-sub .let-tbl td.let-type{white-space:normal;overflow-wrap:anywhere;width:100%}
+.let-tbl .let-act{width:1%;white-space:nowrap}
+@media (max-width:400px){.let-tbl th:first-child,.let-tbl td:first-child{padding-left:10px}.let-tbl th:last-child,.let-tbl td:last-child{padding-right:10px}.let-tbl .let-act{padding-left:6px}}

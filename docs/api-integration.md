@@ -469,6 +469,9 @@ The spec states that the familyEcard response structure has not been provided, a
 | getletterlistOracle | `{"CCNO":"<claimId>","ModuleID":1,"ModuleLetterId":0,"suppCouner":0,"ccno":"<claimId>","moduleID":1,"moduleLetterId":0}`; `types` not sent |
 | getComDetailsForCCN | `{"CLAIMID":"<claimId>","moduleId":4,"claimid":"<claimId>"}` |
 
+#### Letters table (claim details)
+- Only Letter Type (`type`) and Action are shown (project owner's change). Category, Letter Type ID (`letterType`), Claim Number (`ccno`), GH Card ID (`ghplID`), Policy Number (`policyNO`) and Module Letter ID (`moduleLetterId`) are not shown; the records and the request are unchanged. Letter Type takes the width, Action only what its button needs. The Download button and the "not available yet" note are unchanged (no letter download service supplied). Files: `ClaimSections.tsx` (`LettersSection` only), `styles.css` (`.let-*` rules only).
+
 #### Claim document download: `POST {mis base}/MISService/downloadDocsFromFtp`
 - **UI:** the Claim documents table shows Document (type and file name) and Action. Document ID (`DOCID`), Source Document (`SRCDOC`) and FTP Flag (`FTPFLAG`) are no longer shown; each record still holds them (`toDocumentView`).
 - **Request (per row):** `{"claimId":"<selected claim>","fileName":"<row FILENAME, as returned>","moduleId":"4","docId":"<row DOCID>"}`, Bearer token via the central client, `Accept: */*`. `fileName` is the row's `FILENAME` (the sample value "1404012867436_discharge summary.pdf"), not the numeric `SRCDOC`.

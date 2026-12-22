@@ -1,6 +1,6 @@
 /*
- * Preview and Download for one member's e-card (GET card/downloadEcard, Base64 -> PDF Blob).
- * ecardId = GH card ID + ".pdf". Each button has its own loading state; failures are shown as a toast with a
+ * Preview and Download for one member's e-card: card/familyEcard with the row's cardId (from card/searchAgentCard),
+ * then the returned ecardDownloadUrl (see services/ecardDownload.ts). The GH card ID also names the saved file. Each button has its own loading state; failures are shown as a toast with a
  * description of the response format (never its content). Temporary object URLs are revoked after use.
  */
 import { useState } from 'react';
@@ -32,7 +32,7 @@ export function EcardPdfActions({ cardId, name, compact, icon }: { cardId: strin
     if (tab) { tab.opener = null; tab.document.title = 'Loading e-card…'; tab.document.body.textContent = 'Loading e-card…'; }
     setBusy('preview');
     try {
-      const blob = await loadEcardPdf(ecardId);
+      const blob = await loadEcardPdf(cardId!);
       const url = URL.createObjectURL(blob);
       if (tab && !tab.closed) tab.location.href = url;
       else toast('warn', 'Preview blocked', 'Allow pop-ups for this site to preview e-cards, or use Download E-card.');
@@ -44,7 +44,7 @@ export function EcardPdfActions({ cardId, name, compact, icon }: { cardId: strin
     if (!ecardId || busy) return;
     setBusy('download');
     try {
-      const blob = await loadEcardPdf(ecardId);
+      const blob = await loadEcardPdf(cardId!);
       const url = URL.createObjectURL(blob);
       const a = Object.assign(document.createElement('a'), { href: url, download: ecardFileName(ecardId) });
       document.body.appendChild(a); a.click(); a.remove();

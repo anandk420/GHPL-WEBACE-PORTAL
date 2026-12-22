@@ -760,6 +760,17 @@ The deployed server must serve `index.html` for `/reset-password` (single-page a
 
 
 ## 12. E-card download: `GET {base}/card/downloadEcard?ecardId=<id>.pdf`
+
+> **Superseded (E-card download correction):** Preview and Download now follow the backend's sequence:
+> 1. `card/searchAgentCard` (existing search) → the row's `cardId`, used exactly as returned.
+> 2. `POST {base}/card/familyEcard` `{ "cardId", "mobileNo": "", "moduleId": 4, "searchType": 0 }` (existing request builder in `services/familyEcard.ts`; token via the central client).
+> 3. `GET <ecardDownloadUrl>` read from that response (`{ ecardDownloadUrl, response: { message, statusCode, errorMessage } }`), used as returned; the portal no longer builds `ecardId`.
+>
+> - **Root cause:** the buttons called `card/downloadEcard` directly with an `ecardId` built in the portal (`cardId + ".pdf"`), skipping `familyEcard` and its returned URL.
+> - **Failure handling:** `response.statusCode` other than 200 → `errorMessage`/`message` shown; missing URL → "download link was not returned" (a success message is never shown as an error); unreadable or non-PDF content as before.
+> - **Token safety:** the agent token is sent to the returned URL only when its host (name and port) matches `VITE_API_BASE_URL`; any other host is refused.
+> - **Open point:** the sample URL is `https://…:8080` while the configured base is `http://…:8080`. If port 8080 serves plain HTTP only, the browser cannot open the returned https link and the user sees "the e-card download link returned by the server could not be opened". The backend should return a link with the scheme it actually serves.
+> - The PDF handling (accepted shapes), the session cache (one familyEcard + download per card), Preview in a new tab, Download as `E-card_<GH card ID>.pdf`, loading states and toasts are unchanged.
 Screens: E-Card Search results (each row) and the Family Members drawer (the searched member's card).
 
 ### Files

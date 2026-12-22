@@ -1,25 +1,25 @@
 /*
- * Download E-Card (agent, API mode).
+ * Download E-Card (agent, API mode). Calling sequence:
  *
- *   GET {VITE_API_BASE_URL}/card/downloadEcard?ecardId=<GH card ID>.pdf
- *   Accept: *\/*; Authorization: Bearer <login accessToken> (central client)
+ *   1. card/searchAgentCard (E-Card Search screen) -> each row's `cardId`, passed here exactly as returned.
+ *   2. POST {VITE_API_BASE_URL}/card/familyEcard  { cardId, mobileNo: "", moduleId: 4, searchType: 0 }
+ *      (request built by services/familyEcard.ts). Success response:
+ *        { "ecardDownloadUrl": "<url>", "response": { "message", "statusCode": 200, "errorMessage": "" } }
+ *   3. GET <ecardDownloadUrl> exactly as returned (never built here), Accept: *\/*, Authorization: Bearer <token>
+ *      through the central client. The agent token is sent only when the URL is on the configured API host.
  *
- * The live backend was observed (in the browser) to return the PDF file itself (bytes starting "%PDF-",
- * Content-Type application/pdf); browser developer tools display such binary bodies as Base64. Accepted shapes,
- * all of which must yield bytes starting with "%PDF-":
+ * Accepted shapes of the step-3 body, all of which must yield bytes starting with "%PDF-":
  *   - the PDF file bytes as the body (observed),
  *   - a plain-text body that is the Base64 string (optionally prefixed "data:application/pdf;base64,"),
  *   - a JSON body that is just that string (a quoted string).
  * Anything else (for example a JSON object) is rejected with a description of its structure (field names and
  * types, never values), so the real format can be reported and mapped instead of guessed.
- *
- * ecardId = search result `cardId` + ".pdf" (confirmed by the project owner). ecardDownloadUrl is not used.
  */
 import { ApiError, apiRequest } from './http';
+import { getFamilyEcard } from './familyEcard';
 
-export const DOWNLOAD_ECARD_PATH = '/card/downloadEcard';
 
-/** E-card file ID for a search result's GH card ID, e.g. "GHNAHYD06639309" -> "GHNAHYD06639309.pdf". */
+/** E-card file name stem for a search result's GH card ID (used for the saved file's name only, never for the URL). */
 export const ecardIdForCard = (cardId: string | null | undefined): string | null => {
   const c = (cardId ?? '').trim();
   return c ? (/\.pdf$/i.test(c) ? c : `${c}.pdf`) : null;
@@ -84,9 +84,64 @@ export function pdfBytesFromResponse(raw: Uint8Array<ArrayBuffer>, text: string)
   return base64ToPdfBytes(body);
 }
 
-/** Calls downloadEcard and returns the e-card as a PDF Blob. ApiError for HTTP failures, EcardFormatError for content. */
-export async function downloadEcard(ecardId: string): Promise<Blob> {
-  const res = await apiRequest<{ bytes: Uint8Array<ArrayBuffer>; text: string }>('GET', DOWNLOAD_ECARD_PATH, { query: { ecardId }, accept: '*/*', responseType: 'bytes' });
+/** familyEcard response field read for the download (the rest of the response is not used here). */
+export interface FamilyEcardDownloadResponse {
+  ecardDownloadUrl?: unknown;
+  response?: { message?: unknown; statusCode?: unknown; errorMessage?: unknown } | null;
+}
+
+const str = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim() : '');
+
+/** `ecardDownloadUrl` from a familyEcard response, or EcardFormatError with the backend's own message when it has none. */
+export function readEcardDownloadUrl(raw: unknown): string {
+  const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as FamilyEcardDownloadResponse) : null;
+  const inner = r?.response && typeof r.response === 'object' ? r.response : null;
+  const backendMsg = str(inner?.errorMessage) || str(inner?.message);
+  const code = inner?.statusCode;
+  if (code !== undefined && code !== null && Number(code) !== 200) {
+    throw new EcardFormatError(backendMsg || 'The e-card is not available for this member.', `familyEcard statusCode ${String(code)}`);
+  }
+  const url = str(r?.ecardDownloadUrl);
+  if (!url) {
+    // A success message without a link is not shown as the error; the backend's errorMessage is, when present.
+    throw new EcardFormatError(str(inner?.errorMessage) || 'The e-card download link was not returned by the server.', `familyEcard ${describeShape(raw)}`);
+  }
+  return url;
+}
+
+/**
+ * The configured API host (VITE_API_BASE_URL as written, so also during the dev-server proxy). The agent token
+ * is only ever sent to this host; the scheme may differ (the backend returns https links for an http base).
+ */
+const apiHost = () => {
+  try { return new URL((import.meta.env.VITE_API_BASE_URL as string | undefined) || '/', window.location.origin).host; } catch { return ''; }
+};
+
+/** Checks a returned download URL before the agent token is sent to it. */
+export function checkedDownloadUrl(url: string): string {
+  let u: URL;
+  try { u = new URL(url); } catch { throw new EcardFormatError('The e-card download link returned by the server is not valid.', 'ecardDownloadUrl is not a URL'); }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new EcardFormatError('The e-card download link returned by the server is not valid.', `ecardDownloadUrl scheme ${u.protocol}`);
+  if (u.host !== apiHost()) throw new EcardFormatError('The e-card download link points to an unexpected server.', `ecardDownloadUrl host ${u.host}`);
+  return u.href;
+}
+
+/**
+ * familyEcard for the exact `cardId` from card/searchAgentCard, then the returned `ecardDownloadUrl`.
+ * Returns the e-card as a PDF Blob. ApiError for HTTP failures, EcardFormatError for content.
+ */
+export async function downloadEcard(cardId: string): Promise<Blob> {
+  const url = checkedDownloadUrl(readEcardDownloadUrl(await getFamilyEcard(cardId)));
+  let res: { bytes: Uint8Array<ArrayBuffer>; text: string };
+  try {
+    res = await apiRequest<{ bytes: Uint8Array<ArrayBuffer>; text: string }>('GET', '', { baseUrl: url, accept: '*/*', responseType: 'bytes' });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 0) {
+      // The link was returned by the server but could not be opened (e.g. https on a port that serves http only).
+      throw new ApiError(0, `The e-card download link returned by the server could not be opened (${new URL(url).origin}). Please try again later.`);
+    }
+    throw e;
+  }
   const bytes = pdfBytesFromResponse(res.bytes, res.text);
   return new Blob([bytes], { type: 'application/pdf' });
 }
@@ -95,20 +150,21 @@ export async function downloadEcard(ecardId: string): Promise<Blob> {
 export const ecardErrorText = (e: unknown) =>
   e instanceof EcardFormatError || e instanceof ApiError ? e.message : 'The e-card could not be loaded. Please try again.';
 
-/* ---- session cache: one request per e-card per signed-in session (cleared at sign-in and sign-out) ---- */
+/* ---- session cache: one familyEcard + download per card per signed-in session (cleared at sign-in and sign-out) ---- */
 const cache = new Map<string, Blob>();
 const inflight = new Map<string, Promise<Blob>>();
 let gen = 0;
-export function loadEcardPdf(ecardId: string): Promise<Blob> {
-  const hit = cache.get(ecardId);
+/** `cardId` exactly as returned by card/searchAgentCard. */
+export function loadEcardPdf(cardId: string): Promise<Blob> {
+  const hit = cache.get(cardId);
   if (hit) return Promise.resolve(hit);
-  const running = inflight.get(ecardId);
+  const running = inflight.get(cardId);
   if (running) return running;
   const g = gen;
-  const p = downloadEcard(ecardId)
-    .then(b => { if (g === gen) cache.set(ecardId, b); return b; })
-    .finally(() => { if (g === gen) inflight.delete(ecardId); });
-  inflight.set(ecardId, p);
+  const p = downloadEcard(cardId)
+    .then(b => { if (g === gen) cache.set(cardId, b); return b; })
+    .finally(() => { if (g === gen) inflight.delete(cardId); });
+  inflight.set(cardId, p);
   return p;
 }
 export const clearEcardPdfs = () => { gen++; cache.clear(); inflight.clear(); };

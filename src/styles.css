@@ -623,3 +623,26 @@ dl.pd-dl{margin:0}dl.pd-dl.one{grid-template-columns:1fr}
   .clm-tbl td.act-c{justify-content:flex-end;padding-top:10px}.clm-tbl td.act-c::before{display:none}
   .clm-tbl .clm-clip{text-align:right}
 }
+
+/* Claim details, Expense breakdown: Expense Head plus four amount columns sharing the full width */
+.exp-wrap{container-type:inline-size}
+.exp-tbl{width:100%;table-layout:fixed}
+.exp-tbl col.exp-head{width:32%}
+.exp-tbl th,.exp-tbl td{padding-left:10px;padding-right:10px}
+.exp-tbl th:first-child,.exp-tbl td:first-child{padding-left:16px}
+.exp-tbl th:last-child,.exp-tbl td:last-child{padding-right:16px}
+.cl-sub .exp-tbl th,.cl-sub .exp-tbl td.exp-name{white-space:normal;overflow-wrap:anywhere}
+.exp-tbl td.r{font-variant-numeric:tabular-nums}
+/* Header words wrap only between words */
+.cl-sub .exp-tbl th{overflow-wrap:normal}
+/* Narrow containers (phones): each expense row becomes a card, the head as its title and the four amounts labelled */
+@container (max-width:560px){
+  .exp-tbl thead{display:none}
+  .exp-tbl,.exp-tbl tbody,.exp-tbl tr,.exp-tbl td{display:block;width:100%}
+  .exp-tbl tr{border:1px solid var(--border);border-radius:12px;margin:10px 0;width:auto;padding:6px 12px;background:var(--surface)}
+  .exp-tbl tbody tr:hover{background:var(--surface)}
+  .exp-tbl td,.exp-tbl td:first-child,.exp-tbl td:last-child{border:0;padding:5px 0;height:auto;line-height:20px}
+  .exp-tbl td.exp-name{font-weight:600;padding-bottom:6px;border-bottom:1px solid var(--border)}
+  .exp-tbl td.r{display:flex;justify-content:space-between;gap:12px}
+  .exp-tbl td.r::before{content:attr(data-l);color:var(--text-2);font-size:12px;font-variant-numeric:normal}
+}

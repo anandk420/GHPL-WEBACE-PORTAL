@@ -408,6 +408,7 @@ The spec states that the familyEcard response structure has not been provided, a
 - Nulls show "-". The full records are kept unchanged, and the table only displays them.
 
 ### Details (POST `{ "claimId": <row ccn as a number> }`)
+- Expense breakdown (claim details, project owner's change): Claim ID (`claimId`) and Sub-head ID (`subSubHeadId`) are not shown; the records keep them. Expense Head takes 32% of the width and the four amount columns share the rest, right-aligned, so there is no horizontal scrollbar. Under about 560px of width each row becomes a card with labelled amounts. Files: `AgentClaimDetailsApi.tsx` (`SubHeads` only), `styles.css` (`.exp-*` rules only).
 - View Details opens `/claims/<ccn>`, and the details API is called there. `ccn` (not `ccno`) must be digits; a row whose `ccn` is not a whole number has View Details disabled. An invalid URL shows "Invalid claim ID" with no request.
 - A response needs a `data` object. Otherwise the API `message` (for example "Claim not found") is shown with Retry.
 - Sections: summary band, Claim overview, Policy information, Patient information, Insured person information, Claim financial summary, Expense breakdown.

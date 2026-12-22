@@ -46,19 +46,21 @@ function SubHeads({ rows }: { rows: ClaimSubHeadDetail[] }) {
   return (
     <Section icon="rupee" title="Expense breakdown" sub={`${rows.length} ${rows.length === 1 ? 'entry' : 'entries'} returned`}>
       {rows.length ? (
-        <div className="tw cl-sub">
-          <table className="tbl">
+        <div className="tw cl-sub exp-wrap">
+          <table className="tbl exp-tbl">
             <caption className="sr">Claim sub-head and expense breakdown</caption>
+            {/* Claim ID (claimId) and Sub-head ID (subSubHeadId) are not shown; each row still holds them. */}
+            <colgroup><col className="exp-head" /><col /><col /><col /><col /></colgroup>
             <thead><tr>
-              <th>Claim ID</th><th>Sub-head ID</th><th>Expense Head</th>
+              <th>Expense Head</th>
               <th className="r">Amount Requested</th><th className="r">Amount Recommended</th><th className="r">Amount Deducted</th><th className="r">Amount Paid</th>
             </tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={i}>
-                  <td>{v(r.claimId)}</td><td>{v(r.subSubHeadId)}</td><td>{v(r.headName)}</td>
-                  <td className="r nw">{amt(r.amountRequested)}</td><td className="r nw">{amt(r.amountRecommended)}</td>
-                  <td className="r nw">{amt(r.amountDeducted)}</td><td className="r nw">{amt(r.amountPaid)}</td>
+                  <td className="exp-name">{v(r.headName)}</td>
+                  <td className="r nw" data-l="Amount Requested">{amt(r.amountRequested)}</td><td className="r nw" data-l="Amount Recommended">{amt(r.amountRecommended)}</td>
+                  <td className="r nw" data-l="Amount Deducted">{amt(r.amountDeducted)}</td><td className="r nw" data-l="Amount Paid">{amt(r.amountPaid)}</td>
                 </tr>
               ))}
             </tbody>

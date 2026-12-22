@@ -5,7 +5,7 @@
  *   2. POST {VITE_API_BASE_URL}/card/familyEcard  { cardId, mobileNo: "", moduleId: 4, searchType: 0 }
  *      (request built by services/familyEcard.ts). Success response:
  *        { "ecardDownloadUrl": "<url>", "response": { "message", "statusCode": 200, "errorMessage": "" } }
- *   3. GET <ecardDownloadUrl> exactly as returned (never built here), Accept: *\/*, Authorization: Bearer <token>
+ *   3. GET <ecardDownloadUrl> as returned, opened with the configured API base's scheme (http for the current backend), Accept: *\/*, Authorization: Bearer <token>
  *      through the central client. The agent token is sent only when the URL is on the configured API host.
  *
  * Accepted shapes of the step-3 body, all of which must yield bytes starting with "%PDF-":
@@ -113,9 +113,10 @@ export function readEcardDownloadUrl(raw: unknown): string {
  * The configured API host (VITE_API_BASE_URL as written, so also during the dev-server proxy). The agent token
  * is only ever sent to this host; the scheme may differ (the backend returns https links for an http base).
  */
-const apiHost = () => {
-  try { return new URL((import.meta.env.VITE_API_BASE_URL as string | undefined) || '/', window.location.origin).host; } catch { return ''; }
+const apiBase = (): URL | null => {
+  try { return new URL((import.meta.env.VITE_API_BASE_URL as string | undefined) || '/', window.location.origin); } catch { return null; }
 };
+const apiHost = () => apiBase()?.host ?? '';
 
 /** Checks a returned download URL before the agent token is sent to it. */
 export function checkedDownloadUrl(url: string): string {
@@ -123,6 +124,10 @@ export function checkedDownloadUrl(url: string): string {
   try { u = new URL(url); } catch { throw new EcardFormatError('The e-card download link returned by the server is not valid.', 'ecardDownloadUrl is not a URL'); }
   if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new EcardFormatError('The e-card download link returned by the server is not valid.', `ecardDownloadUrl scheme ${u.protocol}`);
   if (u.host !== apiHost()) throw new EcardFormatError('The e-card download link points to an unexpected server.', `ecardDownloadUrl host ${u.host}`);
+  // The backend returns "https://…:8080/…" while the API on that host and port is served over http (project owner's
+  // correction): the link is opened with the configured API base's scheme. Host, path and query stay as returned.
+  const scheme = apiBase()?.protocol;
+  if (scheme === 'http:' || scheme === 'https:') u.protocol = scheme;
   return u.href;
 }
 

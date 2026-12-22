@@ -12,6 +12,8 @@ import {
   communicationLoader, documentsLoader, lettersLoader, toCommunicationView, toDocumentView, type CommunicationView,
 } from '../../../services/claimSectionsApi';
 import { Section } from '../../policies/agentPolicy/sections';
+import { useToast } from '../../../components/ui/overlays';
+import { downloadClaimDocument, saveBlob } from '../../../services/claimDocDownload';
 
 const errText = (what: string) => (e: unknown) => (e instanceof ApiError ? e.message : `${what} could not be loaded. Please try again.`);
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -30,6 +32,34 @@ const PendingBtn = ({ label }: { label: string }) => (
   <button className="btn sec sm" disabled title="Download not available yet" aria-label={`${label}: download not available yet`}><Icon name="download" /> Download</button>
 );
 
+/**
+ * Download for one document row (POST MISService/downloadDocsFromFtp with the row's DOCID and FILENAME).
+ * Busy while the request runs, so repeated clicks send no extra requests.
+ */
+function DocDownloadBtn({ claimId, docId, fileName, label }: { claimId: number; docId: string | null; fileName: string | null; label: string }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!docId || !fileName) {
+    return <button className="btn sec sm" disabled title="Document details not available for download" aria-label={`${label}: download not available`}><Icon name="download" /> Download</button>;
+  }
+  const run = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      saveBlob(await downloadClaimDocument(claimId, fileName, docId), fileName);
+      toast('ok', 'Document downloaded', fileName);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 401)) { // 401: the central sign-out handles it
+        toast('err', 'Document not downloaded', e instanceof ApiError ? e.message : 'The document could not be downloaded. Please try again.');
+      }
+    } finally { setBusy(false); }
+  };
+  return (
+    <button className={`btn sec sm ${busy ? 'busy' : ''}`} onClick={run} disabled={busy} aria-busy={busy}
+      aria-label={`Download ${label}: ${fileName}`}><Icon name="download" /> {busy ? 'Downloading' : 'Download'}</button>
+  );
+}
+
 export function DocumentsSection({ claimId }: { claimId: number | null }) {
   const st = useKeyedLoad(documentsLoader, claimId, errText('Claim documents'));
   return (
@@ -37,17 +67,16 @@ export function DocumentsSection({ claimId }: { claimId: number | null }) {
       {claimId === null ? <div className="muted">Claim ID not available, so documents cannot be loaded.</div> : (
         <SectionBody st={st} label="Claim documents">{res => res.data.length ? (
           <>
-            <PendingNote what="Document" />
             <div className="tw cl-sub"><table className="tbl">
               <caption className="sr">Claim documents</caption>
-              <thead><tr><th>Document</th><th>Document ID</th><th>Source Document</th><th>FTP Flag</th><th className="r">Action</th></tr></thead>
+              {/* Document ID (DOCID), Source Document (SRCDOC) and FTP Flag (FTPFLAG) are not shown; they stay in each record. */}
+              <thead><tr><th>Document</th><th className="r">Action</th></tr></thead>
               <tbody>{res.data.map((r, i) => {
                 const d = toDocumentView(r);
                 return (
                   <tr key={i}>
                     <td><div className="cl-doc"><b>{d.docType ?? 'Document type not available'}</b><span className="small muted">{d.fileName ?? '-'}</span></div></td>
-                    <td>{v(d.docId)}</td><td>{v(d.srcDoc)}</td><td>{v(d.ftpFlag)}</td>
-                    <td className="r"><PendingBtn label={d.docType ?? 'Document'} /></td>
+                    <td className="r"><DocDownloadBtn claimId={claimId} docId={d.docId} fileName={d.fileName} label={d.docType ?? 'Document'} /></td>
                   </tr>
                 );
               })}</tbody>

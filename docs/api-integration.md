@@ -464,6 +464,13 @@ The spec states that the familyEcard response structure has not been provided, a
 | getletterlistOracle | `{"CCNO":"<claimId>","ModuleID":1,"ModuleLetterId":0,"suppCouner":0,"ccno":"<claimId>","moduleID":1,"moduleLetterId":0}`; `types` not sent |
 | getComDetailsForCCN | `{"CLAIMID":"<claimId>","moduleId":4,"claimid":"<claimId>"}` |
 
+#### Claim document download: `POST {mis base}/MISService/downloadDocsFromFtp`
+- **UI:** the Claim documents table shows Document (type and file name) and Action. Document ID (`DOCID`), Source Document (`SRCDOC`) and FTP Flag (`FTPFLAG`) are no longer shown; each record still holds them (`toDocumentView`).
+- **Request (per row):** `{"claimId":"<selected claim>","fileName":"<row FILENAME, as returned>","moduleId":"4","docId":"<row DOCID>"}`, Bearer token via the central client, `Accept: */*`. `fileName` is the row's `FILENAME` (the sample value "1404012867436_discharge summary.pdf"), not the numeric `SRCDOC`.
+- **Response (format not supplied):** the file itself is saved under its original name (spaces kept; only characters no file system accepts are replaced); a Base64 string (JSON or text) is decoded; a JSON object or empty body is an error, showing the backend `message`/`errorMessage` when present.
+- **Behaviour:** the row's button shows "Downloading" and is disabled while its request runs (one request per click); success and failure are reported in a toast. Files: `src/services/claimDocDownload.ts` (new), `src/features/claims/agentClaims/ClaimSections.tsx`.
+- **To confirm:** the supplied URL is `http://insurerservices.ghpltpa.com:8080/MISService/downloadDocsFromFtp` (no `/webaceAPI`), while `claimDocslist` is under `/webaceAPI/MISService/`. The download uses the same MIS base as `claimDocslist`. If the download is really outside `/webaceAPI`, it needs its own base setting.
+
 ### Behaviour
 - **When the sections load:** they start once claim details have loaded. Each has its own skeleton, error and Retry; a failure in one does not affect the others or the overview. If claim details fail, the sections are not requested.
 - **Caching:** results are cached per claim for the session, so switching the SMS/Email tab or reopening a claim makes no new calls. A different claim loads its own data; claim pages remount per claim, so earlier data is never shown.

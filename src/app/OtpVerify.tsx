@@ -87,7 +87,14 @@ export function OtpVerify({ challenge, onVerified, onBack }: {
     setErr(null);
     try {
       const session = await verifyOtpApi(challenge.mobile, otp);
-      if (alive.current) onVerified(session);
+      if (!alive.current) return;
+      try {
+        onVerified(session);
+      } catch {
+        // The OTP was accepted (and is now used), so this is not an OTP error: ask for a fresh sign-in.
+        setErr('Your OTP was verified, but the sign-in could not be completed.');
+        setMustRestart(true);
+      }
     } catch (e2) {
       if (!alive.current) return;
       const le = e2 instanceof LoginError ? e2 : null;

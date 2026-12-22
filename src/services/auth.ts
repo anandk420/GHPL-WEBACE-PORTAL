@@ -156,7 +156,15 @@ export async function verifyOtpApi(mobileNumber: string, otp: string): Promise<A
  * readable by page scripts while the tab is open. Move it to an HttpOnly cookie when the backend offers one.
  */
 const AUTH_KEY = 'gh-auth';
-export function saveAuth(s: AuthSession) { sessionStorage.setItem(AUTH_KEY, JSON.stringify(s)); }
+/**
+ * Stores the session so a page refresh keeps the user signed in. Returns false when the browser refuses it
+ * (storage full, e.g. a very large `policies` list, or storage disabled): the session then stays in memory only,
+ * so the user is still signed in but must sign in again after a refresh. Nothing partial is left behind.
+ */
+export function saveAuth(s: AuthSession): boolean {
+  try { sessionStorage.setItem(AUTH_KEY, JSON.stringify(s)); return true; }
+  catch { try { clearAuth(); } catch { /* storage unavailable */ } return false; }
+}
 export function clearAuth() { sessionStorage.removeItem(AUTH_KEY); }
 export function loadAuth(): AuthSession | null {
   try {

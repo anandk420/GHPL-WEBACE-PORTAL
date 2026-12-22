@@ -131,6 +131,11 @@ The login API no longer returns a token. Sign-in now has two steps; the session,
 - That message is shown only when `/ghpl/verifyOtp` answers with an HTTP **4xx** status and no `message` in the body (for example Spring's default error body `{timestamp, status, error, path}`). A 200 SUCCESS body (re-tested with the supplied response, including the new `module`, `failedAttempts`, `isLocked`, `lockedUntil` fields) signs in correctly.
 - Change: when the backend gives no message, the error now names the status, e.g. "The OTP could not be verified (HTTP 403). Please try again." Nothing else changed.
 
+#### Sign-in failing after a SUCCESS verify response (large `policies` list)
+- **Cause:** the verify response carries the agent's full `policies` array (about 1.2 KB per policy). The session was saved to `sessionStorage`, whose limit is about 5 MB per site; with a few thousand policies the save threw a quota error. That error was caught by the OTP step and shown as "The OTP could not be verified. Please try again." although the OTP had been accepted. Reproduced locally with about 3,800 policies.
+- **Fix:** `saveAuth` no longer throws. If the browser refuses the session, it is kept in memory only, so sign-in completes and every screen and API call works as usual; only a browser refresh asks for sign-in again (instead of restoring the session). Smaller sessions are saved exactly as before. A failure after verification is no longer reported as an OTP error.
+- **Suggestion for the backend:** a large agent's `policies` list could be served by a separate endpoint (or paged) instead of inside the login response.
+
 ### Login CAPTCHA (temporary, frontend-only)
 Not an API integration and **not bot protection**: the code is generated and checked in the browser, so any script in the page can read it. It is a placeholder until the backend provides a CAPTCHA.
 - Files: `src/services/captcha.ts` (generation, case-insensitive check, `CaptchaProvider` interface), `src/lib/captchaCanvas.ts` (drawing), `src/components/Captcha.tsx` (`useCaptcha` hook and `CaptchaField`), used by `src/app/Login.tsx`.

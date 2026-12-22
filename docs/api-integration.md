@@ -127,6 +127,10 @@ The login API no longer returns a token. Sign-in now has two steps; the session,
     - backend CORS with `Access-Control-Allow-Credentials: true` and the portal's exact origin (and `SameSite=None; Secure` cookie across sites, HTTPS), then build with `VITE_API_WITH_CREDENTIALS=true`.
 - **Tested (stand-in with CORS `*` and a cookie session):** dev default → sign-in completes; dev with proxy off, or production build calling the API directly → login works, verify gets "OTP session expired" (needs one of the options above); credentials flag with CORS `*` → "could not reach the server" (why it is off by default); credentials flag with credentialed CORS → sign-in completes; backend without cookies → works in every mode. OTP checklist and login regression pass.
 
+#### "The OTP could not be verified. Please try again." after a SUCCESS response
+- That message is shown only when `/ghpl/verifyOtp` answers with an HTTP **4xx** status and no `message` in the body (for example Spring's default error body `{timestamp, status, error, path}`). A 200 SUCCESS body (re-tested with the supplied response, including the new `module`, `failedAttempts`, `isLocked`, `lockedUntil` fields) signs in correctly.
+- Change: when the backend gives no message, the error now names the status, e.g. "The OTP could not be verified (HTTP 403). Please try again." Nothing else changed.
+
 ### Login CAPTCHA (temporary, frontend-only)
 Not an API integration and **not bot protection**: the code is generated and checked in the browser, so any script in the page can read it. It is a placeholder until the backend provides a CAPTCHA.
 - Files: `src/services/captcha.ts` (generation, case-insensitive check, `CaptchaProvider` interface), `src/lib/captchaCanvas.ts` (drawing), `src/components/Captcha.tsx` (`useCaptcha` hook and `CaptchaField`), used by `src/app/Login.tsx`.

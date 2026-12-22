@@ -129,7 +129,10 @@ export async function verifyOtpApi(mobileNumber: string, otp: string): Promise<A
   try {
     res = await apiRequest<LoginResponse>('POST', VERIFY_OTP_PATH, { body, auth: false, credentials: OTP_SESSION_COOKIES });
   } catch (e) {
-    throw loginErrorFrom(e, 'The OTP could not be verified. Please try again.');
+    // An HTTP error without a backend message (e.g. a framework default 400/401/403 body): name the status so the
+    // cause can be traced. The status is not sensitive; the request and response bodies are never shown or logged.
+    const status = e instanceof ApiError && e.status >= 400 && e.status < 500 ? ` (HTTP ${e.status})` : '';
+    throw loginErrorFrom(e, `The OTP could not be verified${status}. Please try again.`);
   }
   if (res?.status === 'FAILURE') {
     const m = res.message?.trim() || 'Invalid OTP. Please try again.';

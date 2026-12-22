@@ -46,8 +46,9 @@ function DocDownloadBtn({ claimId, docId, fileName, label }: { claimId: number; 
     if (busy) return;
     setBusy(true);
     try {
-      saveBlob(await downloadClaimDocument(claimId, fileName, docId), fileName);
-      toast('ok', 'Document downloaded', fileName);
+      const { blob, name } = await downloadClaimDocument(claimId, fileName, docId);
+      saveBlob(blob, name);
+      toast('ok', 'Document downloaded', name);
     } catch (e) {
       if (!(e instanceof ApiError && e.status === 401)) { // 401: the central sign-out handles it
         toast('err', 'Document not downloaded', e instanceof ApiError ? e.message : 'The document could not be downloaded. Please try again.');

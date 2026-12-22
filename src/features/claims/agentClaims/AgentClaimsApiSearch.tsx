@@ -9,7 +9,7 @@ import { useAuthed, usePolicyMaster } from '../../../auth/session';
 import { DataTable, type Col } from '../../../components/ui/DataTable';
 import { Icon } from '../../../components/ui/Icon';
 import { Badge, EmptyState, Field } from '../../../components/ui/basics';
-import { inr, monDate } from '../../../lib/format';
+import { monDate } from '../../../lib/format';
 import { usePersisted } from '../../../lib/persist';
 import { useBusy } from '../../../lib/useAsync';
 import { ApiError } from '../../../services/http';
@@ -30,8 +30,8 @@ const EMPTY: Vals = { empName: '', policyNo: '', claimStatus: '', claimId: '', c
 interface LastSearch { params: ClaimSearchParams; policyLabel: string; chips: [string, string][] }
 interface Saved { pol: string; vals: Vals; last: LastSearch | null; res: ClaimSearchItem[] | null; err: string | null }
 const INIT: Saved = { pol: '', vals: EMPTY, last: null, res: null, err: null };
-
-const amount = (x: string | null) => (x === null || x === '' || isNaN(Number(x)) ? (x ?? '-') : inr(Number(x)));
+/** Long values wrap to at most two lines; the full value is in the tooltip. */
+const clip = (x: unknown) => (x === null || x === undefined || x === '' ? '-' : <span className="clm-clip" title={String(x)}>{String(x)}</span>);
 
 export function AgentClaimsApiSearch() {
   const { account, go } = useAuthed();
@@ -87,23 +87,20 @@ export function AgentClaimsApiSearch() {
   const reset = () => { setFormErr(''); setIdErr(''); setSaved(INIT); };
   const modify = () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => document.getElementById('cl-empName')?.focus(), 250); };
 
+  // Listing columns. Claim ID, Claim Date, Claim Amount, Policy Number and Policy Holder are not shown (project owner);
+  // the records keep every field, and View Details still opens the claim by its ID.
   const cols: Col<ClaimSearchItem>[] = [
-    { k: 'ccn', l: 'Claim ID', cls: 'nw', f: r => (r.ccn ? <b className="ec-card">{r.ccn}</b> : '-') },
-    { k: 'ccno', l: 'Claim Number', cls: 'nw' },
-    { k: 'claimType', l: 'Claim Type' },
-    { k: 'selfName', l: 'Employee / Insured Name', cls: 'mw' },
-    { k: 'patientName', l: 'Patient Name', cls: 'mw' },
+    { k: 'ccno', l: 'Claim Number', cls: 'clm-id' },
+    { k: 'claimType', l: 'Claim Type', f: r => clip(r.claimType) },
+    { k: 'selfName', l: 'Employee / Insured Name', f: r => clip(r.selfName) },
+    { k: 'patientName', l: 'Patient Name', f: r => clip(r.patientName) },
     { k: 'relation', l: 'Relationship', f: r => (r.relation ? <span className={`badge ${r.relation === 'SELF' ? 'info' : 'draft'} plain`}>{r.relation}</span> : '-') },
-    { k: 'patientCardId', l: 'GH Card ID', cls: 'nw' },
-    { k: 'hospitalName', l: 'Hospital Name', cls: 'mw' },
-    { k: 'hosCityName', l: 'Hospital City' },
-    { k: 'hospFrom', l: 'Admission From', cls: 'nw', f: r => monDate(r.hospFrom) },
-    { k: 'hospTo', l: 'Admission To', cls: 'nw', f: r => monDate(r.hospTo) },
-    { k: 'createdDate', l: 'Claim Date', cls: 'nw', f: r => monDate(r.createdDate) },
-    { k: 'claimReqAmt', l: 'Claim Amount', r: true, cls: 'nw', f: r => amount(r.claimReqAmt), s: r => (r.claimReqAmt && !isNaN(Number(r.claimReqAmt)) ? Number(r.claimReqAmt) : -Infinity) },
+    { k: 'patientCardId', l: 'GH Card ID', cls: 'clm-id' },
+    { k: 'hospitalName', l: 'Hospital Name', f: r => clip(r.hospitalName) },
+    { k: 'hosCityName', l: 'Hospital City', f: r => clip(r.hosCityName) },
+    { k: 'hospFrom', l: 'Admission From', cls: 'clm-date', f: r => monDate(r.hospFrom) },
+    { k: 'hospTo', l: 'Admission To', cls: 'clm-date', f: r => monDate(r.hospTo) },
     { k: 'stateDesc', l: 'Claim Status', f: r => (r.stateDesc ? <Badge s={r.stateDesc} /> : '-') },
-    { k: 'policyNo', l: 'Policy Number', cls: 'nw' },
-    { k: 'policyHolderName', l: 'Policy Holder', cls: 'mw' },
   ];
 
   const last = saved.last;
@@ -169,13 +166,13 @@ export function AgentClaimsApiSearch() {
                 </div></div>
               <button className="btn sec sm" onClick={modify}><Icon name="edit" /> Modify search</button>
             </div>
-            <div className="card-b flush">
-              <DataTable rows={saved.res} cols={cols} size={10} rowKey={(r, i) => `${r.ccn ?? 'none'}#${i}`}
+            <div className="card-b flush clm-wrap">
+              <DataTable rows={saved.res} cols={cols} size={10} rowKey={(r, i) => `${r.ccn ?? 'none'}#${i}`} className="clm-tbl"
                 actions={r => {
                   const id = claimIdFromCcn(r.ccn);
                   return id === null
-                    ? <button className="btn sec sm" disabled title="Claim ID not available for this record"><Icon name="eye" /> View Details</button>
-                    : <button className="btn sec sm" onClick={() => go(`claims/${id}`)} aria-label={`View details of claim ${id}`}><Icon name="eye" /> View Details</button>;
+                    ? <button className="btn sec sm ic-btn" disabled title="Claim ID not available for this record" aria-label="View Details: claim ID not available"><Icon name="eye" /></button>
+                    : <button className="btn sec sm ic-btn" onClick={() => go(`claims/${id}`)} title="View Details" aria-label={`View details of claim ${id}`}><Icon name="eye" /></button>;
                 }}
                 empty={<EmptyState icon="search" title="No claims found for the selected search criteria."
                   sub="Check the filters, remove some of them, or choose All policies."

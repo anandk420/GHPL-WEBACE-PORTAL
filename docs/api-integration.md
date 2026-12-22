@@ -400,6 +400,10 @@ The spec states that the familyEcard response structure has not been provided, a
 ### Search response
 - Success needs `status === "SUCCESS"` and `data` to be an array; otherwise the API message (or a generic one) is shown with Retry.
 - Results use the shared table (10 per page, sortable) with the 16 specified columns plus View Details, the record count and a summary of the filters.
+- Listing layout (project owner's change): Claim ID (`ccn`), Claim Date (`createdDate`), Claim Amount (`claimReqAmt`), Policy Number (`policyNo`) and Policy Holder (`policyHolderName`) are no longer shown. The request, the response and the records are unchanged, and View Details still opens the claim by `ccn`. The 11 remaining columns fit the container without a horizontal scrollbar:
+  - IDs stay on one line; names and places wrap between words, at most two lines, with the full value in a tooltip; dates may wrap after a hyphen.
+  - View Details is an icon button (tooltip and accessible name "View Details").
+  - When the listing is narrower than about 1000px (a container query, so it follows the sidebar too), rows become the portal's stacked cards. Files: `AgentClaimsApiSearch.tsx`, `styles.css` (`.clm-*` rules only).
 - Dates show as 14-Nov-2026. `claimReqAmt` is shown in ₹ when numeric. `stateDesc` uses the portal's existing status badge (colour only; unknown statuses are neutral).
 - Nulls show "-". The full records are kept unchanged, and the table only displays them.
 
